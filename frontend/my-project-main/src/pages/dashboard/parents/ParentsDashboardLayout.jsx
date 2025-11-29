@@ -1,7 +1,5 @@
 import React from 'react';
 import { Routes, Route } from 'react-router-dom';
-
-import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/layout/Layout';
 import Dashboard from './pages/Dashboard';
 import ParentsDashboard from './pages/ParentsDashboard';
@@ -23,25 +21,25 @@ const ParentsDashboardLayout = () => {
   return (
     <Layout>
       <Routes>
-        <Route index element={<ErrorBoundary><ParentsDashboard /></ErrorBoundary>} />
-        <Route path="dashboard" element={<ErrorBoundary><ParentsDashboard /></ErrorBoundary>} />
-        <Route path="dashboard-old" element={<ErrorBoundary><Dashboard /></ErrorBoundary>} />
-        <Route path="schools" element={<ErrorBoundary><SchoolsPage /></ErrorBoundary>} />
-        <Route path="schools/comparison" element={<ErrorBoundary><SchoolComparisonPage /></ErrorBoundary>} />
-        <Route path="complaints" element={<ErrorBoundary><ComplaintsPage /></ErrorBoundary>} />
-        <Route path="evaluations" element={<ErrorBoundary><EvaluationsPage /></ErrorBoundary>} />
-        <Route path="profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
-        <Route path="chat" element={<ErrorBoundary><ChatPage /></ErrorBoundary>} />
-        <Route path="notifications" element={<ErrorBoundary><NotificationsPage /></ErrorBoundary>} />
-        <Route path="settings" element={<ErrorBoundary><SettingsPage /></ErrorBoundary>} />
-        <Route path="reports" element={<ErrorBoundary><ReportsPage /></ErrorBoundary>} />
-        <Route path="calendar" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
+        <Route index element={<ParentsDashboard />} />
+        <Route path="dashboard" element={<ParentsDashboard />} />
+        <Route path="dashboard-old" element={<Dashboard />} />
+        <Route path="schools" element={<SchoolsPage />} />
+        <Route path="schools/comparison" element={<SchoolComparisonPage />} />
+        <Route path="complaints" element={<ComplaintsPage />} />
+        <Route path="evaluations" element={<EvaluationsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="chat" element={<ChatPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
         <Route path="test-notifications" element={<TestNotifications />} />
         <Route path="reset-data" element={<ResetData />} />
         <Route path="test-shared-notifications" element={<TestSharedNotifications />} />
-        
+
         {/* Default route to schools page */}
-        <Route path="*" element={<ErrorBoundary><SchoolsPage /></ErrorBoundary>} />
+        <Route path="*" element={<SchoolsPage />} />
       </Routes>
     </Layout>
   );

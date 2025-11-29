@@ -1,23 +1,22 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import { motion } from 'framer-motion';
-import { 
-  FaSave, 
+import {
+  FaSave,
   FaCheck,
   FaGraduationCap,
   FaSchool,
   FaCamera
 } from 'react-icons/fa';
 import { ParentProfileContext } from '../contexts/ParentProfileContext';
-import { getProfile } from '../services/api';
+// نحاول استخدام الـ API الحقيقي كخطة احتياطية عند غياب البيانات من الكونتكست
+import parentsAPI from '../services/parentsApi'; // تأكد من المسار الصحيح عندك
 
 const ProfilePage = () => {
   const {
     profile: contextProfile,
     updateProfile,
     updateAvatar,
-    fetchProfile,
-    loading: contextLoading,
-    error: contextError
+    loading: contextLoading
   } = useContext(ParentProfileContext);
 
   const [profile, setProfile] = useState(null);
@@ -28,7 +27,6 @@ const ProfilePage = () => {
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [errors, setErrors] = useState({});
   const [successMessage, setSuccessMessage] = useState('');
-  const [error, setError] = useState(null);
   const fileInputRef = useRef(null);
 
   // ------------------ Handlers ------------------
@@ -118,7 +116,7 @@ const ProfilePage = () => {
   };
 
   const showErrorMessage = (message) => {
-    alert(message);
+   // alert(message);
   };
 
   const hasChanges = () => {
@@ -129,60 +127,47 @@ const ProfilePage = () => {
     );
   };
 
-  const handleAvatarChange = async (e) => {
+  const handleAvatarChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    // التحقق من نوع الملف
-    const validTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-    if (!validTypes.includes(file.type)) {
-      setErrors(prev => ({ ...prev, avatar: 'يجب أن يكون الملف صورة من نوع JPG أو PNG' }));
+    if (!file.type.startsWith('image/')) {
+      setErrors(prev => ({ ...prev, avatar: 'يجب أن يكون الملف صورة' }));
       return;
     }
-
-    // التحقق من حجم الملف (5 ميغابايت)
     if (file.size > 5 * 1024 * 1024) {
       setErrors(prev => ({ ...prev, avatar: 'حجم الصورة يجب أن لا يتجاوز 5 ميجابايت' }));
       return;
     }
 
-    try {
-      // إنشاء معاينة مؤقتة للصورة
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      if (img.width < 100 || img.height < 100) {
+        setErrors(prev => ({ ...prev, avatar: 'حجم الصورة صغير جدًا (يجب أن يكون على الأقل 100×100)' }));
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = (ev) => {
         setAvatarPreview(ev.target.result);
+        if (errors.avatar) {
+          const newErrors = { ...errors };
+          delete newErrors.avatar;
+          setErrors(newErrors);
+        }
       };
       reader.readAsDataURL(file);
+    };
 
-      // إرسال الصورة إلى الخادم عبر Context (رفع فوري)
-      const formData = new FormData();
-      formData.append('avatar', file);
-      const updatedData = await updateAvatar(formData);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setErrors(prev => ({ ...prev, avatar: 'الملف غير صالح كصورة' }));
+    };
 
-      // تحديث الحالة المحلية بنفس البيانات من Context
-      setProfile(prev => ({
-        ...prev,
-        profileImage: updatedData.profileImage
-      }));
-      setOriginalProfile(prev => ({
-        ...prev,
-        profileImage: updatedData.profileImage
-      }));
-      setAvatarPreview(updatedData.profileImage);
-
-      // إزالة خطأ الصورة إذا كان موجوداً
-      setErrors(prev => {
-        const newErrors = { ...prev };
-        delete newErrors.avatar;
-        return newErrors;
-      });
-
-      setSuccessMessage('تم تحديث الصورة بنجاح');
-      setTimeout(() => setSuccessMessage(''), 3000);
-    } catch (err) {
-      console.error('Error uploading avatar:', err);
-      setErrors(prev => ({ ...prev, avatar: 'حدث خطأ أثناء رفع الصورة. يرجى المحاولة مرة أخرى.' }));
-    }
+    img.src = objectUrl;
   };
 
   const handleCancel = () => {
@@ -203,8 +188,28 @@ const ProfilePage = () => {
       setUpdating(true);
       setSuccessMessage('');
 
-      // حفظ بيانات الملف الشخصي فقط (الصورة تُرفع فورًا)
-      const updatedProfile = await updateProfile(profile);
+      let finalProfileData = { ...profile };
+
+      // لو تغيرت الصورة نرفعها أولًا عبر دالة الكونتكست
+      if (avatarPreview !== originalProfile.profileImage) {
+        const fileInput = fileInputRef.current;
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+          const formData = new FormData();
+          formData.append('avatar', fileInput.files[0]);
+          const avatarResponse = await updateAvatar(formData);
+          // نتوقع backend يرجّع { data: { profileImage: 'url' } } أو نفس الحقل
+          const newUrl =
+            avatarResponse?.data?.profileImage ||
+            avatarResponse?.profileImage ||
+            avatarResponse?.url;
+          if (newUrl) {
+            finalProfileData.profileImage = newUrl;
+          }
+        }
+      }
+
+      // تحديث بيانات الملف الشخصي عبر الكونتكست (يرسل للـ API الحقيقي)
+      const updatedProfile = await updateProfile(finalProfileData);
 
       // تحديث الحالة المحلية
       setOriginalProfile({ ...updatedProfile });
@@ -222,61 +227,70 @@ const ProfilePage = () => {
   };
 
   // ------------------ Data Loading ------------------
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        
-        // Always fetch fresh data from API to ensure consistency
-        const response = await getProfile();
-        if (response.success) {
-          const profileData = response.data;
-          
-          setProfile({
-            ...profileData,
-            fullName: profileData.fullName || profileData.name || '',
-            email: profileData.email || '',
-            phone: profileData.phone || '',
-            address: profileData.address || ''
-          });
-          
-          setOriginalProfile({
-            ...profileData,
-            fullName: profileData.fullName || profileData.name || '',
-            email: profileData.email || '',
-            phone: profileData.phone || '',
-            address: profileData.address || ''
-          });
-          
-          setAvatarPreview(profileData.profileImage || '/default-avatar.png');
-          
-          if (Array.isArray(profileData.children)) {
-            setChildren(profileData.children);
-          }
-        } else {
-          throw new Error(response.message || 'Failed to load profile');
-        }
-      } catch (err) {
-        console.error('Error loading profile data:', err);
-        setError(err.message || 'حدث خطأ أثناء تحميل الملف الشخصي');
-      } finally {
-        setLoading(false);
+ useEffect(() => {
+  let mounted = true;
+
+  const loadProfile = async () => {
+    try {
+      setLoading(true);
+
+      // أولاً: عرض سريع باستخدام context (إذا أردنا تجربة أقل تهيّجاً)
+      if (contextProfile && mounted) {
+        setProfile(contextProfile);
+        setOriginalProfile({ ...contextProfile });
+        setAvatarPreview(contextProfile.profileImage || null);
+        if (Array.isArray(contextProfile.children)) setChildren(contextProfile.children);
       }
-    };
-    
-    fetchData();
-  }, []);
+
+      // ثم: جلب آخر نسخة من السيرفر دائماً (يضمن أن الحقول المفقودة تم جلبها)
+      try {
+        const apiProfile = await parentsAPI.getParentProfile();
+        const p = apiProfile?.data ?? apiProfile; // دعم صيغ متعدّدة إن لزم
+        if (!p) return;
+
+        // استخدم بيانات الـ API لتحديث الحالة المحلية (الأقوى)
+        if (mounted) {
+          const normalized = {
+            fullName: p.fullName ?? (contextProfile?.fullName ?? ''),
+            email: p.email ?? (contextProfile?.email ?? ''),
+            phone: p.phone ?? (contextProfile?.phone ?? ''),
+            address: p.address ?? (contextProfile?.address ?? ''),
+            profileImage: p.profileImage ?? (contextProfile?.profileImage ?? null),
+            children: Array.isArray(p.children) ? p.children : (contextProfile?.children ?? []),
+          };
+
+          setProfile(normalized);
+          setOriginalProfile({ ...normalized });
+          setAvatarPreview(normalized.profileImage || null);
+          setChildren(normalized.children || []);
+        }
+      } catch (e) {
+        // إن فشل جلب الـ API، لننطق بالخطأ لكن نترك الـ context إن كان موجود
+        console.error('Fallback getParentProfile failed:', e);
+      }
+    } finally {
+      if (mounted) setLoading(false);
+    }
+  };
+
+  if (!contextLoading) {
+    loadProfile();
+  }
+
+  return () => {
+    mounted = false;
+  };
+}, [contextProfile, contextLoading]);
 
   // ------------------ UI ------------------
-  if (loading) {
+  if (loading || contextLoading) {
     return (
-      <motion.div 
+      <motion.div
         className="flex justify-center items-center h-64"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
       >
-        <motion.div 
+        <motion.div
           className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
@@ -286,25 +300,19 @@ const ProfilePage = () => {
     );
   }
 
-  if (error || !profile) {
+  if (!profile) {
     return (
-      <motion.div 
+      <motion.div
         className="container mx-auto p-4"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
       >
-        <motion.div 
+        <motion.div
           className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-6 text-center"
           initial={{ y: -20 }}
           animate={{ y: 0 }}
         >
-          <p className="text-red-500 mb-4">{error || 'حدث خطأ أثناء تحميل الملف الشخصي'}</p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
-          >
-            إعادة المحاولة
-          </button>
+          <p className="text-red-500">حدث خطأ أثناء تحميل الملف الشخصي</p>
         </motion.div>
       </motion.div>
     );
@@ -312,15 +320,15 @@ const ProfilePage = () => {
 
   return (
     <div className="container mx-auto p-4" dir="rtl">
-      <motion.div 
+      <motion.div
         className="bg-white dark:bg-gray-800 shadow-lg rounded-lg p-6"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <motion.h1 
+        <motion.h1
           className="text-2xl font-bold text-gray-900 dark:text-white mb-6 p-4 rounded-lg"
-          style={{ 
+          style={{
             background: 'linear-gradient(90deg, #64C8CC, #4182F966)',
             boxShadow: '0 4px 6px #4182F966'
           }}
@@ -332,7 +340,7 @@ const ProfilePage = () => {
         </motion.h1>
 
         {successMessage && (
-          <motion.div 
+          <motion.div
             className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg mb-6"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
@@ -346,40 +354,34 @@ const ProfilePage = () => {
           </motion.div>
         )}
 
-        {(Object.keys(errors).length > 0 || error) && (
-          <motion.div 
+        {Object.keys(errors).length > 0 && (
+          <motion.div
             className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mb-6"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             transition={{ duration: 0.3 }}
           >
-            {error ? (
-              <p>{error}</p>
-            ) : (
-              <>
-                <p className="font-bold">يرجى تصحيح الأخطاء التالية:</p>
-                <ul className="list-disc mr-5 mt-2">
-                  {Object.entries(errors).map(([field, message]) => (
-                    <li key={field}>{message}</li>
-                  ))}
-                </ul>
-              </>
-            )}
+            <p className="font-bold">يرجى تصحيح الأخطاء التالية:</p>
+            <ul className="list-disc mr-5 mt-2">
+              {Object.entries(errors).map(([field, message]) => (
+                <li key={field}>{message}</li>
+              ))}
+            </ul>
           </motion.div>
         )}
 
         {/* Header */}
-        <motion.div 
+        <motion.div
           className="flex flex-col md:flex-row items-center mb-8 p-6 bg-white dark:bg-gray-700 rounded-lg justify-between"
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.3 }}
         >
           <div className="relative mb-4 md:mb-0 md:ml-6">
-            <img 
-              src={avatarPreview || profile.profileImage || '/default-avatar.png'} 
-              alt="Profile" 
-              className="w-24 h-24 rounded-full object-cover border-4 border-white dark:border-gray-600 shadow" 
+            <img
+              src={avatarPreview || profile.profileImage}
+              alt="Profile"
+              className="w-24 h-24 rounded-full object-cover border-4 border-white dark:border-gray-600 shadow"
             />
             <motion.button
               onClick={() => fileInputRef.current?.click()}
@@ -401,10 +403,10 @@ const ProfilePage = () => {
 
           <div className="flex-1 flex flex-col md:flex-row md:items-center justify-between w-full md:ml-6">
             <div className="text-center md:text-right">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">{profile.fullName || profile.name || 'ولي الأمر'}</h2>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">{profile.fullName}</h2>
               <p className="text-gray-600 dark:text-gray-400">ولي الأمر</p>
               {errors.avatar && (
-                <motion.p 
+                <motion.p
                   className="text-red-500 text-sm mt-2"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -436,14 +438,14 @@ const ProfilePage = () => {
         </motion.div>
 
         {/* Form */}
-        <motion.div 
+        <motion.div
           className="grid grid-cols-1 md:grid-cols-2 gap-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
           {/* Full Name */}
-          <motion.div 
+          <motion.div
             className="bg-white dark:bg-gray-700 p-4 rounded-lg"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -455,7 +457,7 @@ const ProfilePage = () => {
             <input
               type="text"
               name="fullName"
-              value={profile.fullName || profile.name || ''}
+              value={profile.fullName || ''}
               onChange={handleInputChange}
               onBlur={(e) => validateField('fullName', e.target.value)}
               className={`w-full bg-gray-100 dark:bg-gray-600 border ${
@@ -471,7 +473,7 @@ const ProfilePage = () => {
           </motion.div>
 
           {/* Email */}
-          <motion.div 
+          <motion.div
             className="bg-white dark:bg-gray-700 p-4 rounded-lg"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -500,7 +502,7 @@ const ProfilePage = () => {
           </motion.div>
 
           {/* Address */}
-          <motion.div 
+          <motion.div
             className="bg-white dark:bg-gray-700 p-4 rounded-lg"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -528,7 +530,7 @@ const ProfilePage = () => {
           </motion.div>
 
           {/* Phone */}
-          <motion.div 
+          <motion.div
             className="bg-white dark:bg-gray-700 p-4 rounded-lg"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -564,18 +566,18 @@ const ProfilePage = () => {
             {children.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {children.map((child, index) => (
-                  <motion.div 
-                    key={child.id || index} 
+                  <motion.div
+                    key={child.id || index}
                     className="flex items-center p-4 dark:bg-gray-600 rounded-lg shadow-sm"
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: index * 0.1 + 1 }}
                     whileHover={{ y: -2 }}
                   >
-                    {/* <img 
-                      src={child.profileImage} 
-                      alt={child.name} 
-                      className="w-16 h-16 rounded-full object-cover border-2 border-white dark:border-gray-600 shadow" 
+                    {/* <img
+                      src={child.profileImage}
+                      alt={child.name}
+                      className="w-16 h-16 rounded-full object-cover border-2 border-white dark:border-gray-600 shadow"
                     /> */}
                     <div className="mr-4">
                       <h3 className="font-bold text-gray-900 dark:text-white">{child.name}</h3>

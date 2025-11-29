@@ -21,69 +21,56 @@ class SchoolEvaluationController extends Controller
      */
     public function getCriteria(Request $request)
     {
-        try {
-            $user = $request->user();
-            if (!$user || (int)$user->role !== 3) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        $user = $request->user();
+        if (!$user || (int)$user->role !== 3) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
+        $criteria = Criterion::orderBy('criterion_id')->get()->map(function ($c) {
+            // أيقونة/لون افتراضيين (يمكنك لاحقًا قراءتهما من أعمدة بالجدول إن وُجدت)
+            $name = mb_strtolower($c->name);
+            $icon = 'FaStar';
+            if (str_contains($name, 'المنهاج') || str_contains($name, 'منهج') || str_contains($name, 'curric')) {
+                $icon = 'FaTrophy';
+            } elseif (str_contains($name, 'معلم')) {
+                $icon = 'FaUsers';
+            } elseif (str_contains($name, 'بيئة') || str_contains($name, 'مرافق')) {
+                $icon = 'FaSchool';
+            } elseif (str_contains($name, 'امتحان') || str_contains($name, 'تقويم') || str_contains($name, 'اختبار')) {
+                $icon = 'FaTrophy';
+            } elseif (str_contains($name, 'نشاط') || str_contains($name, 'لامنهج')) {
+                $icon = 'FaTrophy';
+            } elseif (str_contains($name, 'تواصل') || str_contains($name, 'أولياء')) {
+                $icon = 'FaComments';
+            } elseif (str_contains($name, 'سلامة') || str_contains($name, 'أمن')) {
+                $icon = 'FaUsers';
+            } elseif (str_contains($name, 'دامج') || str_contains($name, 'دمج') || str_contains($name, 'احتياجات')) {
+                $icon = 'FaUsers';
             }
 
-            $criteria = Criterion::orderBy('criterion_id')->get()->map(function ($c) {
-                // أيقونة/لون افتراضيين (يمكنك لاحقًا قراءتهما من أعمدة بالجدول إن وُجدت)
-                $name = mb_strtolower($c->name);
-                $icon = 'FaStar';
-                if (str_contains($name, 'المنهاج') || str_contains($name, 'منهج') || str_contains($name, 'curric')) {
-                    $icon = 'FaGraduationCap';
-                } elseif (str_contains($name, 'معلم')) {
-                    $icon = 'FaUsers';
-                } elseif (str_contains($name, 'بيئة') || str_contains($name, 'مرافق')) {
-                    $icon = 'FaSchool';
-                } elseif (str_contains($name, 'امتحان') || str_contains($name, 'تقويم') || str_contains($name, 'اختبار')) {
-                    $icon = 'FaTrophy';
-                } elseif (str_contains($name, 'نشاط') || str_contains($name, 'لامنهج')) {
-                    $icon = 'FaTrophy';
-                } elseif (str_contains($name, 'تواصل') || str_contains($name, 'أولياء')) {
-                    $icon = 'FaComments';
-                } elseif (str_contains($name, 'سلامة') || str_contains($name, 'أمن')) {
-                    $icon = 'FaUsers';
-                } elseif (str_contains($name, 'دامج') || str_contains($name, 'دمج') || str_contains($name, 'احتياجات')) {
-                    $icon = 'FaUsers';
-                }
+            $color = match ($icon) {
+                'FaGraduationCap' => 'from-indigo-500 to-indigo-600',
+                'FaSchool'        => 'from-blue-500 to-blue-600',
+                'FaUsers'         => 'from-purple-500 to-purple-600',
+                'FaComments'      => 'from-orange-500 to-orange-600',
+                'FaTrophy'        => 'from-yellow-500 to-yellow-600',
+                default           => 'from-indigo-500 to-indigo-600',
+            };
 
-                $color = match ($icon) {
-                    'FaGraduationCap' => 'from-indigo-500 to-indigo-600',
-                    'FaSchool'        => 'from-blue-500 to-blue-600',
-                    'FaUsers'         => 'from-purple-500 to-purple-600',
-                    'FaComments'      => 'from-orange-500 to-orange-600',
-                    'FaTrophy'        => 'from-yellow-500 to-yellow-600',
-                    default           => 'from-indigo-500 to-indigo-600',
-                };
+            return [
+                'id'          => (int) $c->criterion_id,
+                'name'        => $c->name,
+                'description' => $c->description,
+                'icon'        => $icon,
+                'color'       => $color,
+                'max_rating'  => 5,
+            ];
+        });
 
-                return [
-                    'id'          => (int) $c->criterion_id,
-                    'name'        => $c->name,
-                    'description' => $c->description,
-                    'icon'        => $icon,
-                    'color'       => $color,
-                    'max_rating'  => 5,
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data'    => $criteria,
-            ], 200);
-        } catch (\Exception $e) {
-            Log::error('Error fetching evaluation criteria: ' . $e->getMessage(), [
-                'user_id' => $request->user()?->user_id,
-                'trace' => $e->getTraceAsString()
-            ]);
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch evaluation criteria.',
-                'error' => config('app.debug') ? $e->getMessage() : null
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'data'    => $criteria,
+        ], 200);
     }
 
     /**
@@ -131,7 +118,7 @@ class SchoolEvaluationController extends Controller
             if ($userEvaluation) {
                 $userCriteriaRatings = EvaluationCriterion::where('evaluation_id', $userEvaluation->evaluation_id)
                     ->get(['criterion_id', 'score'])
-                    ->map(fn ($i) => ['criterion_id' => (int) $i->criterion_id, 'rating' => (float) $i->score])
+                    ->map(fn($i) => ['criterion_id' => (int) $i->criterion_id, 'rating' => (float) $i->score])
                     ->values();
             }
 
@@ -200,77 +187,50 @@ class SchoolEvaluationController extends Controller
                     'user_rating' => $userEvaluation ? [
                         'id'               => (int) $userEvaluation->evaluation_id,
                         'rating'           => round((float) (collect($userCriteriaRatings)->avg('rating') ?? 0), 1),
-                        'comment'          => $userEvaluation->comment,
+                        'comment'          => null,
                         'criteria_ratings' => $userCriteriaRatings,
                         'created_at'       => $userEvaluation->created_at,
                     ] : null,
                 ],
             ], 200);
-        } catch (\Exception $e) {
-            Log::error('Error fetching school evaluation: ' . $e->getMessage(), [
-                'user_id' => $request->user()?->user_id,
-                'school_id' => $schoolId,
-                'trace' => $e->getTraceAsString()
-            ]);
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch school evaluation.',
-                'error' => config('app.debug') ? $e->getMessage() : null
-            ], 500);
+        } catch (\Throwable $e) {
+            Log::error('getSchoolEvaluation error: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            return response()->json(['success' => false, 'message' => 'Failed to fetch evaluation.'], 500);
         }
     }
 
     /**
      * POST /api/parent/schools/{schoolId}/evaluation
-     * Submit school evaluation with criteria ratings
+     * وضع اختبار: يتحقق من البيانات ويرجع نتيجة "نجاح" بدون حفظ أي شيء في قاعدة البيانات.
      */
     public function submitEvaluation(Request $request, $schoolId)
     {
+        $user = $request->user();
+        if (!$user || (int)$user->role !== 3) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
+        // التحقق من البيانات
+        $validator = Validator::make($request->all(), [
+            'criteria'                => 'required|array|min:1',
+            'criteria.*.criterion_id' => 'required|exists:criteria,criterion_id',
+            'criteria.*.score'        => 'required|numeric|min:1|max:5',
+            'comment'                 => 'nullable|string|max:1000',
+            'date'                    => 'nullable|date',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $date = $request->input('date') ?: now()->toDateString();
+        $criteria = collect($request->criteria);
+
         try {
-            $user = $request->user();
-            if (!$user || (int)$user->role !== 3) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
-            }
-
-            // Validate that school exists
-            $school = School::where('school_id', $schoolId)->first();
-            if (!$school) {
-                return response()->json(['success' => false, 'message' => 'School not found.'], 404);
-            }
-
-            // التحقق من البيانات
-            $validator = Validator::make($request->all(), [
-                'criteria'                => 'required|array|min:1',
-                'criteria.*.criterion_id' => 'required|exists:criteria,criterion_id',
-                'criteria.*.score'        => 'required|numeric|min:1|max:5',
-                'comment'                 => 'nullable|string|max:1000',
-                'date'                    => 'nullable|date',
-            ], [
-                'criteria.required' => 'يجب تقديم معايير التقييم',
-                'criteria.array' => 'معايير التقييم يجب أن تكون في صيغة مصفوفة',
-                'criteria.min' => 'يجب تقديم معيار تقييم واحد على الأقل',
-                'criteria.*.criterion_id.required' => 'معرف المعيار مطلوب',
-                'criteria.*.criterion_id.exists' => 'المعيار المحدد غير موجود',
-                'criteria.*.score.required' => 'تقييم المعيار مطلوب',
-                'criteria.*.score.numeric' => 'تقييم المعيار يجب أن يكون رقماً',
-                'criteria.*.score.min' => 'تقييم المعيار يجب ألا يقل عن 1',
-                'criteria.*.score.max' => 'تقييم المعيار يجب ألا يزيد عن 5',
-                'comment.max' => 'التعليق يجب ألا يزيد عن 1000 حرف',
-                'date.date' => 'صيغة التاريخ غير صحيحة',
-            ]);
-
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Validation failed',
-                    'errors'  => $validator->errors(),
-                ], 422);
-            }
-
-            $date = $request->input('date') ?: now()->toDateString();
-            $criteria = collect($request->criteria);
-
             DB::beginTransaction();
 
             // إذا نفس الشخص قيّم نفس المدرسة، يحدث التقييم
@@ -302,10 +262,18 @@ class SchoolEvaluationController extends Controller
 
             EvaluationCriterion::insert($evaluationRows);
 
-            DB::commit();
+            $school = School::find($schoolId);
 
-            // Calculate average rating
-            $averageRating = $criteria->avg('score');
+            // نحسب متوسط كل الدرجات المرتبطة بهذه المدرسة
+            $averageRating = EvaluationCriterion::whereHas('evaluation', function ($q) use ($schoolId) {
+                $q->where('school_id', $schoolId);
+            })->avg('score');
+
+            // نحدث قيمة rating
+            $school->rating = round($averageRating, 2);
+            $school->save();
+
+            DB::commit();
 
             return response()->json([
                 'success' => true,
@@ -316,24 +284,17 @@ class SchoolEvaluationController extends Controller
                     'parent_id'     => $user->user_id,
                     'date'          => $date,
                     'comment'       => $request->input('comment'),
-                    'average_rating' => round((float) $averageRating, 1),
                     'criteria'      => $criteria,
                 ],
             ], 201);
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
-            
-            Log::error('Error submitting school evaluation: ' . $e->getMessage(), [
-                'user_id' => $request->user()?->user_id,
-                'school_id' => $schoolId,
-                'trace' => $e->getTraceAsString()
-            ]);
+            report($e);
 
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to save evaluation.',
-                'error' => config('app.debug') ? $e->getMessage() : null,
+                'error'   => app()->hasDebugModeEnabled() ? $e->getMessage() : null,
             ], 500);
         }
     }

@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, memo, useCallback } from 'react';
 import { useUISettings } from '../hooks/useData';
 import parentsAPI from '../services/parentsApi';
-
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  FaBell, 
-  FaEnvelope, 
-  FaSms, 
+import {
+  FaBell,
+  FaEnvelope,
+  FaSms,
   FaDesktop,
   FaSave,
   FaUndo,
@@ -20,6 +19,338 @@ import {
   FaCheckCircle,
   FaTimes
 } from 'react-icons/fa';
+
+// Account settings component moved outside to prevent re-creation
+const AccountSettings = memo(({
+  tempSettings,
+  errors,
+  showPassword,
+  isSaving,
+  successMessage,
+  updateTempSetting,
+  setShowPassword,
+  handleChangePassword
+}) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.3 }}
+    className="space-y-6"
+  >
+    {/* Success Message */}
+    <AnimatePresence>
+      {successMessage && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-center"
+        >
+          <FaCheckCircle className="text-green-500 dark:text-green-400 mr-2" />
+          <span className="text-green-800 dark:text-green-200">{successMessage}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+
+    {/* Change Password */}
+    <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">تغيير كلمة المرور</h3>
+
+      <form onSubmit={handleChangePassword} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            كلمة المرور الحالية
+          </label>
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              value={tempSettings.currentPassword || ''}
+              onChange={(e) => updateTempSetting('currentPassword', e.target.value)}
+              className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                errors.currentPassword ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
+              }`}
+              placeholder="أدخل كلمة المرور الحالية"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400"
+            >
+              {showPassword ? <FaEyeSlash /> : <FaEye />}
+            </button>
+          </div>
+          {errors.currentPassword && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center">
+              <FaExclamationTriangle className="ml-1" />
+              {errors.currentPassword}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            كلمة المرور الجديدة
+          </label>
+          <input
+            type="password"
+            value={tempSettings.newPassword || ''}
+            onChange={(e) => updateTempSetting('newPassword', e.target.value)}
+            className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+              errors.newPassword ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
+            }`}
+            placeholder="أدخل كلمة المرور الجديدة"
+          />
+          {errors.newPassword && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center">
+              <FaExclamationTriangle className="ml-1" />
+              {errors.newPassword}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            تأكيد كلمة المرور الجديدة
+          </label>
+          <input
+            type="password"
+            value={tempSettings.confirmPassword || ''}
+            onChange={(e) => updateTempSetting('confirmPassword', e.target.value)}
+            className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+              errors.confirmPassword ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
+            }`}
+            placeholder="أدخل كلمة المرور الجديدة مرة أخرى"
+          />
+          {errors.confirmPassword && (
+            <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center">
+              <FaExclamationTriangle className="ml-1" />
+              {errors.confirmPassword}
+            </p>
+          )}
+        </div>
+
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          type="submit"
+          disabled={isSaving}
+          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-50"
+        >
+          {isSaving ? (
+            <>
+              <svg className="animate-spin ml-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              جاري الحفظ...
+            </>
+          ) : (
+            'تغيير كلمة المرور'
+          )}
+        </motion.button>
+      </form>
+    </div>
+  </motion.div>
+));
+
+// Privacy settings component moved outside to prevent re-creation
+const PrivacySettings = memo(({ tempSettings, updateTempSetting, successMessage }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.3 }}
+    className="space-y-6"
+  >
+    {/* Success Message */}
+    <AnimatePresence>
+      {successMessage && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-center"
+        >
+          <FaCheckCircle className="text-green-500 dark:text-green-400 mr-2" />
+          <span className="text-green-800 dark:text-green-200">{successMessage}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+
+    <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">من يمكنه رؤية معلوماتي</h3>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <FaUserFriends className="text-gray-500 dark:text-gray-400 mr-3 text-lg" />
+            <div>
+              <h4 className="font-medium text-gray-900 dark:text-white">معلومات الحساب</h4>
+              <p className="text-sm text-gray-500 dark:text-gray-400">الاسم، الصورة، معلومات الاتصال</p>
+            </div>
+          </div>
+          <select
+            value={tempSettings.profileVisibility || 'everyone'}
+            onChange={(e) => updateTempSetting('profileVisibility', e.target.value)}
+            className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 p-2"
+          >
+            <option value="everyone">الجميع</option>
+            <option value="friends">الأصدقاء</option>
+            <option value="none">لا أحد</option>
+          </select>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <FaHistory className="text-gray-500 dark:text-gray-400 mr-3 text-lg" />
+            <div>
+              <h4 className="font-medium text-gray-900 dark:text-white">سجل النشاط</h4>
+              <p className="text-sm text-gray-500 dark:text-gray-400">من يمكنه رؤية نشاطك على المنصة</p>
+            </div>
+          </div>
+          <select
+            value={tempSettings.activityVisibility || 'friends'}
+            onChange={(e) => updateTempSetting('activityVisibility', e.target.value)}
+            className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 p-2"
+          >
+            <option value="everyone">الجميع</option>
+            <option value="friends">الأصدقاء</option>
+            <option value="none">لا أحد</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">إعدادات الخصوصية المتقدمة</h3>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h4 className="font-medium text-gray-900 dark:text-white">البحث في محركات البحث</h4>
+            <p className="text-sm text-gray-500 dark:text-gray-400">السماح للمحركات بالفهرسة</p>
+          </div>
+          <motion.label
+            whileTap={{ scale: 0.95 }}
+            className="relative inline-flex items-center cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              checked={tempSettings.searchIndexing || false}
+              onChange={(e) => updateTempSetting('searchIndexing', e.target.checked)}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+          </motion.label>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div>
+            <h4 className="font-medium text-gray-900 dark:text-white">التسويق والإعلانات</h4>
+            <p className="text-sm text-gray-500 dark:text-gray-400">استخدام البيانات للتسويق</p>
+          </div>
+          <motion.label
+            whileTap={{ scale: 0.95 }}
+            className="relative inline-flex items-center cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              checked={tempSettings.marketingData || true}
+              onChange={(e) => updateTempSetting('marketingData', e.target.checked)}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+          </motion.label>
+        </div>
+      </div>
+    </div>
+  </motion.div>
+));
+
+// Notification settings component moved outside to prevent re-creation
+const NotificationSettings = memo(({ tempSettings, updateTempSetting, successMessage }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.3 }}
+    className="space-y-6"
+  >
+    <AnimatePresence>
+      {successMessage && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-center"
+        >
+          <FaCheckCircle className="text-green-500 dark:text-green-400 mr-2" />
+          <span className="text-green-800 dark:text-green-200">{successMessage}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+
+    <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">الإشعارات</h3>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <FaBell className="text-gray-500 dark:text-gray-400 mr-3" />
+            <div>
+              <h4 className="font-medium text-gray-900 dark:text-white">الإشعارات العامة</h4>
+              <p className="text-sm text-gray-500 dark:text-gray-400">تفعيل أو تعطيل جميع الإشعارات</p>
+            </div>
+          </div>
+          <motion.label whileTap={{ scale: 0.95 }} className="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" checked={tempSettings.notifications} onChange={(e) => updateTempSetting('notifications', e.target.checked)} className="sr-only peer" />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+          </motion.label>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <FaEnvelope className="text-gray-500 dark:text-gray-400 mr-3" />
+            <div>
+              <h4 className="font-medium text-gray-900 dark:text-white">البريد الإلكتروني</h4>
+              <p className="text-sm text-gray-500 dark:text-gray-400">تلقي الإشعارات عبر البريد الإلكتروني</p>
+            </div>
+          </div>
+          <motion.label whileTap={{ scale: 0.95 }} className="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" checked={tempSettings.emailNotifications} onChange={(e) => updateTempSetting('emailNotifications', e.target.checked)} className="sr-only peer" />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+          </motion.label>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <FaSms className="text-gray-500 dark:text-gray-400 mr-3" />
+            <div>
+              <h4 className="font-medium text-gray-900 dark:text-white">الرسائل النصية</h4>
+              <p className="text-sm text-gray-500 dark:text-gray-400">تلقي الإشعارات عبر الرسائل النصية</p>
+            </div>
+          </div>
+          <motion.label whileTap={{ scale: 0.95 }} className="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" checked={tempSettings.smsNotifications} onChange={(e) => updateTempSetting('smsNotifications', e.target.checked)} className="sr-only peer" />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+          </motion.label>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <FaDesktop className="text-gray-500 dark:text-gray-400 mr-3" />
+            <div>
+              <h4 className="font-medium text-gray-900 dark:text-white">الإشعارات على سطح المكتب</h4>
+              <p className="text-sm text-gray-500 dark:text-gray-400">عرض الإشعارات على سطح المكتب</p>
+            </div>
+          </div>
+          <motion.label whileTap={{ scale: 0.95 }} className="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" checked={tempSettings.desktopNotifications} onChange={(e) => updateTempSetting('desktopNotifications', e.target.checked)} className="sr-only peer" />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+          </motion.label>
+        </div>
+      </div>
+    </div>
+  </motion.div>
+));
 
 const SettingsPage = () => {
   const { settings, updateSetting } = useUISettings();
@@ -46,7 +377,7 @@ const SettingsPage = () => {
   }, [successMessage]);
 
   // Validate form fields
-  const validateForm = () => {
+  const validateForm = useCallback(() => {
     const newErrors = {};
 
     // Validate password change form if fields are filled
@@ -68,111 +399,113 @@ const SettingsPage = () => {
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
+  }, [tempSettings.currentPassword, tempSettings.newPassword, tempSettings.confirmPassword]);
 
   // Update temporary settings
-  const updateTempSetting = (key, value) => {
+  const updateTempSetting = useCallback((key, value) => {
     setTempSettings(prev => ({
       ...prev,
       [key]: value
     }));
 
     // Clear error for this field when user starts typing
-    if (errors[key]) {
-      setErrors(prev => {
+    setErrors(prev => {
+      if (prev[key]) {
         const newErrors = { ...prev };
         delete newErrors[key];
         return newErrors;
-      });
-    }
-  };
-
-   // Handle password change
-  const handleChangePassword = async (e) => {
-    e.preventDefault();
-    
-    if (!validateForm()) {
-      return;
-    }
-
-    try {
-      setIsSaving(true);
-      setErrors({});
-
-      // Call real backend API
-      await parentsAPI.changePassword({
-        currentPassword: tempSettings.currentPassword,
-        newPassword: tempSettings.newPassword,
-        confirmPassword: tempSettings.confirmPassword,
-      });
-
-      setSuccessMessage('تم تغيير كلمة المرور بنجاح');
-      
-      // Clear password fields
-      setTempSettings(prev => ({
-        ...prev,
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: ''
-      }));
-    } catch (error) {
-      console.error('Error changing password:', error);
-      
-      // Handle backend validation errors
-      if (error.response?.data?.errors) {
-        const backendErrors = {};
-        const errors = error.response.data.errors;
-        
-        if (errors.current_password) {
-          backendErrors.currentPassword = errors.current_password[0];
-        }
-        if (errors.new_password) {
-          backendErrors.newPassword = errors.new_password[0];
-        }
-        if (errors.confirm_password) {
-          backendErrors.confirmPassword = errors.confirm_password[0];
-        }
-        
-        setErrors(backendErrors);
-      } else {
-        setErrors({ general: error.message || 'حدث خطأ أثناء تغيير كلمة المرور' });
       }
-    } finally {
-      setIsSaving(false);
-    }
-  };
+      return prev;
+    });
+  }, []);
 
-  // Save settings
-  const handleSaveSettings = async () => {
-    try {
-      setIsSaving(true);
-      setErrors({});
-      
-      // Update notification settings via API
-      if (activeTab === 'notifications') {
-        await parentsAPI.updateNotificationSettings({
-          email_notifications: tempSettings.emailNotifications,
-          push_notifications: tempSettings.desktopNotifications,
-          sms_notifications: tempSettings.smsNotifications,
+  // Handle password change
+
+    // Save settings
+    const handleSaveSettings = async () => {
+      try {
+        setIsSaving(true);
+        setErrors({});
+
+        // Update notification settings via API
+        if (activeTab === 'notifications') {
+          await parentsAPI.updateNotificationSettings({
+            email_notifications: tempSettings.emailNotifications,
+            push_notifications: tempSettings.desktopNotifications,
+            sms_notifications: tempSettings.smsNotifications,
+          });
+        }
+
+        // Update local UI settings (for privacy and other UI-only settings)
+        Object.keys(tempSettings).forEach(key => {
+          // Don't save password fields through normal settings update
+          if (key !== 'currentPassword' && key !== 'newPassword' && key !== 'confirmPassword') {
+            updateSetting(key, tempSettings[key]);
+          }
         });
+
+        setSuccessMessage('تم حفظ الإعدادات بنجاح');
+      } catch (error) {
+        console.error('Error saving settings:', error);
+        setErrors({ general: error.message || 'حدث خطأ أثناء حفظ الإعدادات' });
+      } finally {
+        setIsSaving(false);
       }
-      
-      // Update local UI settings (for privacy and other UI-only settings)
-      Object.keys(tempSettings).forEach(key => {
-        // Don't save password fields through normal settings update
-        if (key !== 'currentPassword' && key !== 'newPassword' && key !== 'confirmPassword') {
-          updateSetting(key, tempSettings[key]);
+    };// Handle password change
+    const handleChangePassword = async (e) => {
+      e.preventDefault();
+
+      if (!validateForm()) {
+        return;
+      }
+
+      try {
+        setIsSaving(true);
+        setErrors({});
+
+        // Call real backend API
+        await parentsAPI.changePassword({
+          currentPassword: tempSettings.currentPassword,
+          newPassword: tempSettings.newPassword,
+          confirmPassword: tempSettings.confirmPassword,
+        });
+
+        setSuccessMessage('تم تغيير كلمة المرور بنجاح');
+
+        // Clear password fields
+        setTempSettings(prev => ({
+          ...prev,
+          currentPassword: '',
+          newPassword: '',
+          confirmPassword: ''
+        }));
+      } catch (error) {
+        console.error('Error changing password:', error);
+
+        // Handle backend validation errors
+        if (error.response?.data?.errors) {
+          const backendErrors = {};
+          const errors = error.response.data.errors;
+
+          if (errors.current_password) {
+            backendErrors.currentPassword = errors.current_password[0];
+          }
+          if (errors.new_password) {
+            backendErrors.newPassword = errors.new_password[0];
+          }
+          if (errors.confirm_password) {
+            backendErrors.confirmPassword = errors.confirm_password[0];
+          }
+
+          setErrors(backendErrors);
+        } else {
+          setErrors({ general: error.message || 'حدث خطأ أثناء تغيير كلمة المرور' });
         }
-      });
-      
-      setSuccessMessage('تم حفظ الإعدادات بنجاح');
-    } catch (error) {
-      console.error('Error saving settings:', error);
-      setErrors({ general: error.message || 'حدث خطأ أثناء حفظ الإعدادات' });
-    } finally {
-      setIsSaving(false);
-    }
-  };
+      } finally {
+        setIsSaving(false);
+      }
+    };
+
 
   // Reset to current settings
   const handleResetSettings = () => {
@@ -180,362 +513,6 @@ const SettingsPage = () => {
     setErrors({});
     setSuccessMessage('');
   };
-
-  // Account settings section
-  const AccountSettings = () => (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="space-y-6"
-    >
-      {/* Success Message */}
-      <AnimatePresence>
-        {successMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-center"
-          >
-            <FaCheckCircle className="text-green-500 dark:text-green-400 mr-2" />
-            <span className="text-green-800 dark:text-green-200">{successMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Change Password */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">تغيير كلمة المرور</h3>
-        
-        <form onSubmit={handleChangePassword} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              كلمة المرور الحالية
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={tempSettings.currentPassword || ''}
-                onChange={(e) => updateTempSetting('currentPassword', e.target.value)}
-                className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                  errors.currentPassword ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                }`}
-                placeholder="أدخل كلمة المرور الحالية"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400"
-              >
-                {showPassword ? <FaEyeSlash /> : <FaEye />}
-              </button>
-            </div>
-            {errors.currentPassword && (
-              <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center">
-                <FaExclamationTriangle className="ml-1" />
-                {errors.currentPassword}
-              </p>
-            )}
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              كلمة المرور الجديدة
-            </label>
-            <input
-              type="password"
-              value={tempSettings.newPassword || ''}
-              onChange={(e) => updateTempSetting('newPassword', e.target.value)}
-              className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                errors.newPassword ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-              }`}
-              placeholder="أدخل كلمة المرور الجديدة"
-            />
-            {errors.newPassword && (
-              <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center">
-                <FaExclamationTriangle className="ml-1" />
-                {errors.newPassword}
-              </p>
-            )}
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              تأكيد كلمة المرور الجديدة
-            </label>
-            <input
-              type="password"
-              value={tempSettings.confirmPassword || ''}
-              onChange={(e) => updateTempSetting('confirmPassword', e.target.value)}
-              className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                errors.confirmPassword ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-              }`}
-              placeholder="أدخل كلمة المرور الجديدة مرة أخرى"
-            />
-            {errors.confirmPassword && (
-              <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center">
-                <FaExclamationTriangle className="ml-1" />
-                {errors.confirmPassword}
-              </p>
-            )}
-          </div>
-          
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            type="submit"
-            disabled={isSaving}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-50"
-          >
-            {isSaving ? (
-              <>
-                <svg className="animate-spin ml-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                جاري الحفظ...
-              </>
-            ) : (
-              'تغيير كلمة المرور'
-            )}
-          </motion.button>
-        </form>
-      </div>
-    </motion.div>
-  );
-
-  // Privacy settings section
-  const PrivacySettings = () => (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="space-y-6"
-    >
-      {/* Success Message */}
-      <AnimatePresence>
-        {successMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-center"
-          >
-            <FaCheckCircle className="text-green-500 dark:text-green-400 mr-2" />
-            <span className="text-green-800 dark:text-green-200">{successMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">من يمكنه رؤية معلوماتي</h3>
-        
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <FaUserFriends className="text-gray-500 dark:text-gray-400 mr-3 text-lg" />
-              <div>
-                <h4 className="font-medium text-gray-900 dark:text-white">معلومات الحساب</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400">الاسم، الصورة، معلومات الاتصال</p>
-              </div>
-            </div>
-            <select 
-              value={tempSettings.profileVisibility || 'everyone'}
-              onChange={(e) => updateTempSetting('profileVisibility', e.target.value)}
-              className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 p-2"
-            >
-              <option value="everyone">الجميع</option>
-              <option value="friends">الأصدقاء</option>
-              <option value="none">لا أحد</option>
-            </select>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <FaHistory className="text-gray-500 dark:text-gray-400 mr-3 text-lg" />
-              <div>
-                <h4 className="font-medium text-gray-900 dark:text-white">سجل النشاط</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400">من يمكنه رؤية نشاطك على المنصة</p>
-              </div>
-            </div>
-            <select 
-              value={tempSettings.activityVisibility || 'friends'}
-              onChange={(e) => updateTempSetting('activityVisibility', e.target.value)}
-              className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 p-2"
-            >
-              <option value="everyone">الجميع</option>
-              <option value="friends">الأصدقاء</option>
-              <option value="none">لا أحد</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">إعدادات الخصوصية المتقدمة</h3>
-        
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="font-medium text-gray-900 dark:text-white">البحث في محركات البحث</h4>
-              <p className="text-sm text-gray-500 dark:text-gray-400">السماح للمحركات بالفهرسة</p>
-            </div>
-            <motion.label 
-              whileTap={{ scale: 0.95 }}
-              className="relative inline-flex items-center cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={tempSettings.searchIndexing || false}
-                onChange={(e) => updateTempSetting('searchIndexing', e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-            </motion.label>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="font-medium text-gray-900 dark:text-white">التسويق والإعلانات</h4>
-              <p className="text-sm text-gray-500 dark:text-gray-400">استخدام البيانات للتسويق</p>
-            </div>
-            <motion.label 
-              whileTap={{ scale: 0.95 }}
-              className="relative inline-flex items-center cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={tempSettings.marketingData || true}
-                onChange={(e) => updateTempSetting('marketingData', e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-            </motion.label>
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  // Notification settings section
-  const NotificationSettings = () => (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="space-y-6"
-    >
-      {/* Success Message */}
-      <AnimatePresence>
-        {successMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-center"
-          >
-            <FaCheckCircle className="text-green-500 dark:text-green-400 mr-2" />
-            <span className="text-green-800 dark:text-green-200">{successMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">الإشعارات</h3>
-        
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <FaBell className="text-gray-500 dark:text-gray-400 mr-3" />
-              <div>
-                <h4 className="font-medium text-gray-900 dark:text-white">الإشعارات العامة</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400">تفعيل أو تعطيل جميع الإشعارات</p>
-              </div>
-            </div>
-            <motion.label 
-              whileTap={{ scale: 0.95 }}
-              className="relative inline-flex items-center cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={tempSettings.notifications}
-                onChange={(e) => updateTempSetting('notifications', e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-            </motion.label>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <FaEnvelope className="text-gray-500 dark:text-gray-400 mr-3" />
-              <div>
-                <h4 className="font-medium text-gray-900 dark:text-white">البريد الإلكتروني</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400">تلقي الإشعارات عبر البريد الإلكتروني</p>
-              </div>
-            </div>
-            <motion.label 
-              whileTap={{ scale: 0.95 }}
-              className="relative inline-flex items-center cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={tempSettings.emailNotifications}
-                onChange={(e) => updateTempSetting('emailNotifications', e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-            </motion.label>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <FaSms className="text-gray-500 dark:text-gray-400 mr-3" />
-              <div>
-                <h4 className="font-medium text-gray-900 dark:text-white">الرسائل النصية</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400">تلقي الإشعارات عبر الرسائل النصية</p>
-              </div>
-            </div>
-            <motion.label 
-              whileTap={{ scale: 0.95 }}
-              className="relative inline-flex items-center cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={tempSettings.smsNotifications}
-                onChange={(e) => updateTempSetting('smsNotifications', e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-            </motion.label>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <FaDesktop className="text-gray-500 dark:text-gray-400 mr-3" />
-              <div>
-                <h4 className="font-medium text-gray-900 dark:text-white">الإشعارات على سطح المكتب</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400">عرض الإشعارات على سطح المكتب</p>
-              </div>
-            </div>
-            <motion.label 
-              whileTap={{ scale: 0.95 }}
-              className="relative inline-flex items-center cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={tempSettings.desktopNotifications}
-                onChange={(e) => updateTempSetting('desktopNotifications', e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-            </motion.label>
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
 
   // Support settings section
   const SupportSettings = () => {
@@ -552,12 +529,12 @@ const SettingsPage = () => {
         general: false
       }
     });
-    
+
     const [files, setFiles] = useState([]);
     const [supportErrors, setSupportErrors] = useState({});
     const [supportSuccess, setSupportSuccess] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
+
     // Handle form input changes
     const handleInputChange = (e) => {
       const { name, value } = e.target;
@@ -565,7 +542,7 @@ const SettingsPage = () => {
         ...prev,
         [name]: value
       }));
-      
+
       // Clear error when user starts typing
       if (supportErrors[name]) {
         setSupportErrors(prev => {
@@ -575,7 +552,7 @@ const SettingsPage = () => {
         });
       }
     };
-    
+
     // Handle checkbox changes
     const handleCheckboxChange = (type) => {
       setSupportForm(prev => ({
@@ -586,80 +563,80 @@ const SettingsPage = () => {
         }
       }));
     };
-    
+
     // Handle file selection
     const handleFileChange = (e) => {
       const selectedFiles = Array.from(e.target.files);
       setFiles(prev => [...prev, ...selectedFiles]);
     };
-    
+
     // Remove file
     const removeFile = (index) => {
       setFiles(prev => prev.filter((_, i) => i !== index));
     };
-    
+
     // Validate support form
     const validateSupportForm = () => {
       const newErrors = {};
-      
+
       if (!supportForm.title.trim()) {
         newErrors.title = 'عنوان الرسالة مطلوب';
       }
-      
+
       if (!supportForm.description.trim()) {
         newErrors.description = 'الوصف مطلوب';
       } else if (supportForm.description.length > 1000) {
         newErrors.description = 'الوصف يجب ألا يتجاوز 1000 حرف';
       }
-      
+
       if (!supportForm.senderName.trim()) {
         newErrors.senderName = 'اسم المرسل مطلوب';
       }
-      
+
       if (!supportForm.email.trim()) {
         newErrors.email = 'البريد الإلكتروني مطلوب';
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportForm.email)) {
         newErrors.email = 'البريد الإلكتروني غير صحيح';
       }
-      
+
       // Check if at least one issue type is selected
       const hasIssueType = Object.values(supportForm.issueTypes).some(type => type);
       if (!hasIssueType) {
         newErrors.issueTypes = 'يجب اختيار نوع المشكلة على الأقل';
       }
-      
+
       setSupportErrors(newErrors);
       return Object.keys(newErrors).length === 0;
     };
-    
+
     // Submit support request
     const handleSubmitSupport = (e) => {
       e.preventDefault();
-      
+
       if (!validateSupportForm()) {
         return;
       }
-      
+
       setIsSubmitting(true);
-      
+
       // Simulate API call
       setTimeout(() => {
         console.log('Support request submitted:', {
           ...supportForm,
           files: files.map(file => file.name)
         });
-        
+
         setIsSubmitting(false);
         setSupportSuccess(true);
         resetSupportForm();
-        
+
         // Clear success message after 3 seconds
         setTimeout(() => {
           setSupportSuccess(false);
         }, 3000);
       }, 1500);
     };
-    
+
     // Reset support form
     const resetSupportForm = () => {
       setSupportForm({
@@ -678,7 +655,7 @@ const SettingsPage = () => {
       setFiles([]);
       setSupportErrors({});
     };
-    
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -700,10 +677,10 @@ const SettingsPage = () => {
             </motion.div>
           )}
         </AnimatePresence>
-        
+
         <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">طلب دعم فني</h3>
-          
+
           <form onSubmit={handleSubmitSupport} className="space-y-6">
             {/* Title */}
             <div>
@@ -727,7 +704,7 @@ const SettingsPage = () => {
                 </p>
               )}
             </div>
-            
+
             {/* Description */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -757,7 +734,7 @@ const SettingsPage = () => {
                 </div>
               </div>
             </div>
-            
+
             {/* Sender Name */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -780,7 +757,7 @@ const SettingsPage = () => {
                 </p>
               )}
             </div>
-            
+
             {/* Email */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -803,7 +780,7 @@ const SettingsPage = () => {
                 </p>
               )}
             </div>
-            
+
             {/* Issue Types */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -833,7 +810,7 @@ const SettingsPage = () => {
                     </ul>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start">
                   <div className="flex items-center h-5">
                     <input
@@ -856,7 +833,7 @@ const SettingsPage = () => {
                     </ul>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start">
                   <div className="flex items-center h-5">
                     <input
@@ -879,7 +856,7 @@ const SettingsPage = () => {
                     </ul>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start">
                   <div className="flex items-center h-5">
                     <input
@@ -909,7 +886,7 @@ const SettingsPage = () => {
                 </p>
               )}
             </div>
-            
+
             {/* Priority */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -926,7 +903,7 @@ const SettingsPage = () => {
                 <option value="high">عالية</option>
               </select>
             </div>
-            
+
             {/* File Upload */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -951,7 +928,7 @@ const SettingsPage = () => {
                   </p>
                 </div>
               </div>
-              
+
               {/* File list */}
               {files.length > 0 && (
                 <div className="mt-3 space-y-2">
@@ -970,7 +947,7 @@ const SettingsPage = () => {
                 </div>
               )}
             </div>
-            
+
             {/* Submit Button */}
             <div className="flex justify-end space-x-3 space-x-reverse">
               <motion.button
@@ -982,7 +959,7 @@ const SettingsPage = () => {
               >
                 إعادة تعيين
               </motion.button>
-              
+
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
@@ -1022,7 +999,7 @@ const SettingsPage = () => {
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">الإعدادات</h1>
             <p className="text-gray-600 dark:text-gray-400">تخصيص تجربتك في النظام</p>
           </div>
-          
+
           <div className="flex space-x-3 space-x-reverse mt-4 md:mt-0">
             <motion.button
               whileHover={{ scale: 1.05 }}
@@ -1034,7 +1011,7 @@ const SettingsPage = () => {
               <FaUndo className="ml-2" />
               إعادة تعيين
             </motion.button>
-            
+
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
@@ -1095,9 +1072,32 @@ const SettingsPage = () => {
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3 }}
           >
-            {activeTab === 'account' && <AccountSettings />}
-            {activeTab === 'privacy' && <PrivacySettings />}
-            {activeTab === 'notifications' && <NotificationSettings />}
+            {activeTab === 'account' && (
+              <AccountSettings
+                tempSettings={tempSettings}
+                errors={errors}
+                showPassword={showPassword}
+                isSaving={isSaving}
+                successMessage={successMessage}
+                updateTempSetting={updateTempSetting}
+                setShowPassword={setShowPassword}
+                handleChangePassword={handleChangePassword}
+              />
+            )}
+            {activeTab === 'privacy' && (
+              <PrivacySettings
+                tempSettings={tempSettings}
+                updateTempSetting={updateTempSetting}
+                successMessage={successMessage}
+              />
+            )}
+            {activeTab === 'notifications' && (
+              <NotificationSettings
+                tempSettings={tempSettings}
+                updateTempSetting={updateTempSetting}
+                successMessage={successMessage}
+              />
+            )}
             {activeTab === 'support' && <SupportSettings />}
           </motion.div>
         </AnimatePresence>

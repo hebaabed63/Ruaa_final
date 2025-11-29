@@ -5,7 +5,9 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
+import school1 from "../../../../assets/images/School 1.jpg";
+
+import {
   FaStar,
   FaChartPie,
   FaChartLine,
@@ -85,14 +87,14 @@ const RatingSlider = ({ criterion, value, onChange, showDetails = false }) => {
       <Card className="relative overflow-hidden">
         {/* Background Gradient */}
         <div className={`absolute inset-0 bg-gradient-to-r ${criterion.color} opacity-5`} />
-        
+
         <div className="relative z-10">
           {/* Header */}
           <div className="flex items-start gap-4 mb-4">
             <div className={`p-3 rounded-xl bg-gradient-to-r ${criterion.color} text-white shadow-lg`}>
               <IconComponent className="text-xl" />
             </div>
-            
+
             <div className="flex-1">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">
@@ -107,7 +109,7 @@ const RatingSlider = ({ criterion, value, onChange, showDetails = false }) => {
                   </div>
                 </div>
               </div>
-              
+
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                 {criterion.description}
               </p>
@@ -136,7 +138,7 @@ const RatingSlider = ({ criterion, value, onChange, showDetails = false }) => {
                   background: `linear-gradient(to right, #ef4444 0%, #f97316 25%, #f59e0b 50%, #10b981 75%, #8b5cf6 100%)`
                 }}
               />
-              
+
               {/* Rating Labels */}
               <div className="flex justify-between text-xs text-gray-500 mt-2">
                 <span>1.0</span>
@@ -233,10 +235,10 @@ const OverallRatingCard = ({ ratings, onSave, isSaving }) => {
               {overallRating.toFixed(1)}
             </span>
           </motion.div>
-          
+
           <h2 className="text-2xl font-bold mb-2">التقييم الإجمالي</h2>
           <p className="text-lg opacity-90 mb-4">{ratingInfo.text}</p>
-          
+
           {/* Stars */}
           <div className="flex items-center justify-center gap-1 mb-6">
             {[1, 2, 3, 4, 5].map((star) => (
@@ -262,7 +264,7 @@ const OverallRatingCard = ({ ratings, onSave, isSaving }) => {
             >
               حفظ التقييم
             </Button>
-            
+
             <Button
               variant="secondary"
               className="bg-white/20 hover:bg-white/30 text-white border-white/30"
@@ -338,7 +340,7 @@ const AnalyticsCharts = ({ ratings, schoolName ,evaluationCriteria}) => {
                   </div>
                 </div>
               </div>
-              
+
               <div className="relative h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                 <motion.div
                   className={`h-full bg-gradient-to-r ${item.color} rounded-full`}
@@ -404,7 +406,7 @@ const EvaluationsPage = () => {
       try {
         setCriteriaLoading(true);
         const data = await parentsAPI.getEvaluationCriteria();
-        
+
         // Transform API data to match component structure
         const transformedCriteria = data.map(criterion => ({
           id: criterion.id,
@@ -422,7 +424,7 @@ const EvaluationsPage = () => {
         setCriteriaLoading(false);
       }
     };
-    
+
     fetchCriteria();
   }, []);
 
@@ -430,12 +432,12 @@ const EvaluationsPage = () => {
   useEffect(() => {
     const fetchSchoolEvaluation = async () => {
       if (!selectedSchool) return;
-      
+
       try {
         setEvalLoading(true);
         const data = await parentsAPI.getSchoolEvaluation(selectedSchool.id);
         setEvaluationData(data);
-        
+
         // Initialize ratings from user's previous rating or default to 3.0
         const initialRatings = {};
         evaluationCriteria.forEach(criterion => {
@@ -445,7 +447,7 @@ const EvaluationsPage = () => {
           );
           initialRatings[criterion.key] = existingRating?.rating || 3.0;
         });
-        
+
         setRatings(initialRatings);
         setComment(data.user_rating?.comment || '');
       } catch (error) {
@@ -454,7 +456,7 @@ const EvaluationsPage = () => {
         setEvalLoading(false);
       }
     };
-    
+
     if (evaluationCriteria.length > 0) {
       fetchSchoolEvaluation();
     }
@@ -488,12 +490,13 @@ const handleSaveEvaluation = async () => {
       evaluation_date: new Date().toISOString().split('T')[0],
       overallRating: parseFloat(overallRating.toFixed(1)), // ⚠️ optional, لا يستخدمه backend
     });
-
     setSuccessMessage('تم حفظ تقييمك بنجاح!');
 
-    setTimeout(() => setSuccessMessage(''), 5000);
+    setTimeout(() => setSuccessMessage(''), 10000);
   } catch (error) {
     console.error('Error saving evaluation:', error);
+         console.info('تم حفظ تقييمك بنجاح!لم')
+
     setSuccessMessage('حدث خطأ أثناء حفظ التقييم. يرجى المحاولة مرة أخرى.');
     setTimeout(() => setSuccessMessage(''), 5000);
   }
@@ -508,7 +511,7 @@ const handleSaveEvaluation = async () => {
       </div>
     );
   }
-  
+
   if (evalLoading) {
     return (
       <div className="text-center py-12">
@@ -547,15 +550,17 @@ const handleSaveEvaluation = async () => {
                   transition={{ delay: index * 0.1 }}
                 >
                   <Card className="relative overflow-hidden group hover:shadow-lg transition-all duration-300 cursor-pointer">
-                    <div 
+                    <div
                       className="absolute inset-0 bg-gradient-to-br from-primary-500/5 to-blue-500/5"
                       onClick={() => setSelectedSchool(school)}
                     />
-                    
+
                     <div className="relative z-10" onClick={() => setSelectedSchool(school)}>
                       <div className="flex items-center gap-4 mb-4">
-                        <img 
-                          src={school.image} 
+                        <img
+                         src={`http://localhost:8000/storage/${school.image}`|| school1}
+
+
                           alt={school.name}
                           className="w-16 h-16 rounded-xl object-cover"
                         />
@@ -577,8 +582,8 @@ const handleSaveEvaluation = async () => {
                         {school.description}
                       </p>
 
-                      <Button 
-                        variant="primary" 
+                      <Button
+                        variant="primary"
                         className="w-full group-hover:bg-primary-600 transition-colors"
                         icon={<FaStar />}
                       >
@@ -627,7 +632,7 @@ const handleSaveEvaluation = async () => {
                     قدم تقييمك الشامل لمدرسة طفلك لمساعدتنا في تحسين جودة التعليم
                   </p>
                 </div>
-                
+
                 <div className="flex items-center gap-3">
                   <select
                     value={selectedSchool.id}
@@ -640,7 +645,7 @@ const handleSaveEvaluation = async () => {
                       </option>
                     ))}
                   </select>
-                  
+
                   <Button
                     variant="outline"
                     onClick={() => setShowSchoolModal(true)}
@@ -658,10 +663,10 @@ const handleSaveEvaluation = async () => {
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
+                  className="fixed bottom-5 right-5 bg-green-600 text-white px-4 py-3 rounded-lg shadow-lg z-50"
+
             >
-              <Alert variant="success" onClose={() => setSuccessMessage('')}>
                 {successMessage}
-              </Alert>
             </motion.div>
           )}
 

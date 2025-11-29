@@ -6,20 +6,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  FaBars, 
-  FaBell, 
-  FaUser, 
+import {
+  FaBars,
+  FaBell,
+  FaUser,
   FaSignOutAlt,
   FaCog
 } from 'react-icons/fa';
 import { Button } from '../ui';
-import { useParentProfileContext } from '../../contexts/ParentProfileContext';
+import { useParentProfile } from '../../hooks/useData';
 import { LogoutModal } from './LogoutModal';
 import NotificationsDropdown from '../../components/NotificationsDropdown';
 import ThemeToggle from './ThemeToggle';
 import { fetchNotifications } from '../../services/notificationsApi';
-import logo from "../../../../../assets/icons/LOGO.svg"; 
+import logo from "../../../../../assets/icons/LOGO.svg";
 
 /**
  * مكون الهيدر المتطور مع الإشعارات والدردشة
@@ -33,7 +33,7 @@ const ParentsHeader = ({ title, subtitle, breadcrumbs = [], onMenuClick }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const navigate = useNavigate();
 
-  const { profile, loading: profileLoading } = useParentProfileContext();
+  const { profile, loading: profileLoading } = useParentProfile();
   // Fetch notifications and calculate unread count
 
   useEffect(() => {
@@ -84,7 +84,7 @@ const ParentsHeader = ({ title, subtitle, breadcrumbs = [], onMenuClick }) => {
     return 'مساء الخير';
   };
 
-  
+
 
   return (
     <>
@@ -109,7 +109,7 @@ const ParentsHeader = ({ title, subtitle, breadcrumbs = [], onMenuClick }) => {
       <div className="flex items-center space-x-4 space-x-reverse pl-0 ml-0">
         {/* Theme Toggle */}
         <ThemeToggle />
-        
+
         {/* Notifications */}
         <div className="relative">
           <Button
@@ -159,24 +159,10 @@ const ParentsHeader = ({ title, subtitle, breadcrumbs = [], onMenuClick }) => {
             }}
             className="flex items-center space-x-2 space-x-reverse"
           >
-            {profile?.profileImage ? (
-              <img 
-                src={profile.profileImage} 
-                alt="Profile" 
-                className="w-8 h-8 rounded-full object-cover"
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                  e.target.nextSibling.style.display = 'flex';
-                }}
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-full bg-black flex items-center justify-center text-white text-sm font-bold">
-                {profile?.fullName?.charAt(0) || profile?.name?.charAt(0) || 'و'}
-              </div>
-            )}
+            <FaUser className="text-gray-700 dark:text-gray-300" />
             <div className="flex flex-col items-start text-left">
               <span className="text-black dark:text-gray-300 font-medium truncate">
-                {profileLoading ? '...' : (profile?.fullName?.split(' ')[0] || profile?.name?.split(' ')[0] || 'ولي أمر')}
+                {profileLoading ? '...' : profile?.fullName?.split(' ')[0]}
               </span>
               <span className="text-sm text-gray-400 dark:text-gray-500">ولي أمر</span>
             </div>
@@ -196,24 +182,12 @@ const ParentsHeader = ({ title, subtitle, breadcrumbs = [], onMenuClick }) => {
 
                 <div className="p-4 border-b border-gray-200 dark:border-gray-600 w-fit">
                   <div className="flex items-center space-x-3 space-x-reverse">
-                    {profile?.profileImage ? (
-                      <img 
-                        src={profile.profileImage} 
-                        alt="Profile" 
-                        className="w-12 h-12 rounded-full object-cover mr-2"
-                        onError={(e) => {
-                          e.target.style.display = 'none';
-                          e.target.nextSibling.style.display = 'flex';
-                        }}
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-full bg-black flex items-center justify-center text-white text-lg font-bold mr-2">
-                        {profile?.fullName?.charAt(0) || profile?.name?.charAt(0) || 'و'}
-                      </div>
-                    )}
+                    <div className="w-12 h-12 rounded-full bg-black flex items-center justify-center text-white text-lg font-bold mr-2">
+                      {profile?.fullName?.charAt(0) || 'ا'}
+                    </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-gray-900 dark:text-white truncate">
-                        {profile?.fullName || profile?.name || 'ولي الأمر'}
+                        {profile?.fullName || 'ولي الأمر'}
                       </p>
                       <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
                         {profile?.email || 'email@example.com'}
@@ -268,10 +242,10 @@ const ParentsHeader = ({ title, subtitle, breadcrumbs = [], onMenuClick }) => {
   </div>
 </motion.header>
 
-      
-      <LogoutModal 
-        isOpen={logoutModalOpen} 
-        onClose={() => setLogoutModalOpen(false)} 
+
+      <LogoutModal
+        isOpen={logoutModalOpen}
+        onClose={() => setLogoutModalOpen(false)}
       />
     </>
   );

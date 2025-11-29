@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class SupervisorSchool extends Model
 {
     use HasFactory;
- protected $table = 'school_supervisors';
-    protected $fillable = ['school_id','supervisor_id','assigned_at'];
+ protected $table = 'supervisor_school';
+    protected $fillable = ['school_id','supervisor_id'];
 
     public function school()
     {

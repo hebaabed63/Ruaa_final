@@ -21,22 +21,24 @@ import TermsOfUse from "../pages/legal/TermsOfUse";
 import PrivacyPolicy from "../pages/legal/PrivacyPolicy";
 
 // Public Pages
+// Public Pages
+import LandingPage from '../pages/public/Home/LandingPage';
+import About from '../pages/public/About/index';
+import Objectives from '../pages/public/Objectives/index';
+import Ratings from '../pages/public/Ratings/index';
+import Schools from '../pages/public/Schools/index';
+import Services from '../pages/public/Services/index';
+import Contact from '../pages/public/Contact/index';
+import Privacy from '../pages/public/Privacy/index';
+import Terms from '../pages/public/Terms/index';
+import EvaluateSchool from '../pages/public/EvaluateSchool/index';
+import SchoolProfile from '../pages/public/SchoolProfile/index';
 
-import LandingPage from "../pages/public/Home/LandingPage";
-import ContactPage from '../pages/public/Contact/ContactPage';
-/*
-import AboutPage from '../pages/public/About/AboutPage';
-import ServicesPage from '../pages/public/Services/ServicesPage';
-import GoalsPage from '../pages/public/Goals/GoalsPage';
-import SchoolsPage from '../pages/public/Schools/SchoolsPage';
-import EvaluationPage from '../pages/public/Evaluation/EvaluationPage';
-*/
 // Dashboard Components
 import AdminDashboard from "../pages/dashboard/admin/AdminDashboard";
-// import ParentDashboard from "../pages/dashboard/ParentDashboard"; // Old version
-import ParentsDashboardLayout from "../pages/dashboard/parents/ParentsDashboardLayout"; // New organized version with Layout
+import ParentsDashboardLayout from '../pages/dashboard/parents/ParentsDashboardLayout';
 import SupervisorDashboard from "../pages/dashboard/Supervisors/SupervisorsDashboardLayout";
-import SchoolManagerDashboard from "../pages/dashboard/school-manager/SchoolManagerDashboard";
+import SchoolManagerDashboard from '../pages/dashboard/Schools/SchoolsDashboardLayout';
 
 // Supervisor Dashboard Components
 import SupervisorsDashboard from "../pages/dashboard/Supervisors/pages/SupervisorsDashboard";
@@ -66,30 +68,45 @@ import PrivateRoute from "./PrivateRoute";
 
 export default function AppRoutes() {
   const { isAuthenticated, userRole, loading } = useContext(AuthContext);
-  console.log('AppRoutes - Auth context:', { isAuthenticated, userRole, loading });
+  //console.log('AppRoutes - Auth context:', { isAuthenticated, userRole, loading });
 
   return (
     <Routes>
-      {/* Public routes */}
+  {/* Public routes */}
       <Route path="/" element={<LandingPage />} />
-      {/*
-      <Route path="/about" element={<AboutPage />} />
-      <Route path="/services" element={<ServicesPage />} />
-      <Route path="/goals" element={<GoalsPage />} />
-      <Route path="/schools" element={<SchoolsPage />} />
-      <Route path="/evaluation" element={<EvaluationPage />} />
-       */}
-      <Route path="/contact" element={<ContactPage />} />
-      
+      {/* <Route path="/about" element={<About />} /> */}
+      <Route path="/About" element={<About />} />
+      {/* <Route path="/objectives" element={<Objectives />} /> */}
+      <Route path="/Objectives" element={<Objectives />} />
+      {/* <Route path="/ratings" element={<Ratings />} /> */}
+      <Route path="/Ratings" element={<Ratings />} />
+      {/* <Route path="/schools" element={<Schools />} /> */}
+      <Route path="/Schools" element={<Schools />} />
+      {/* <Route path="/services" element={<Services />} /> */}
+      <Route path="/Services" element={<Services />} />
+      {/* <Route path="/contact" element={<Contact />} /> */}
+      <Route path="/Contact" element={<Contact />} />
+      {/* <Route path="/privacy" element={<Privacy />} /> */}
+      <Route path="/Privacy" element={<Privacy />} />
+      {/* <Route path="/terms" element={<Terms />} /> */}
+      <Route path="/Terms" element={<Terms />} />
+      {/* <Route path="/school-profile" element={<SchoolProfile />} /> */}
+      <Route path="/SchoolProfile/:id" element={<SchoolProfile />} />
+      <Route path="/dashboard/parents/*" element={<ParentsDashboardLayout />} />
+      <Route path="/dashboard/Supervisors/*" element={<SupervisorDashboard />} />
+      <Route path="/dashboard/Schools/*" element={<SchoolManagerDashboard />} />
+
+      {/* <Route path="/contact" element={<ContactPage />} /> */}
+
       {/* Auth routes (without layout) */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/register/:token" element={<Register />} />
-      
+
       {/* Token-based registration routes */}
       <Route path="/register/supervisor/:token" element={<SupervisorRegistration />} />
       <Route path="/register/principal" element={<PrincipalRegistration />} />
-      
+
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/password-reset-success" element={<PasswordResetSuccess />} />
@@ -104,7 +121,7 @@ export default function AppRoutes() {
       {/* Legal pages */}
       <Route path="/terms" element={<TermsOfUse />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
-      
+
       {/* Legal pages with return source */}
       <Route path="/terms/:source" element={<TermsOfUse />} />
       <Route path="/privacy/:source" element={<PrivacyPolicy />} />
@@ -126,7 +143,7 @@ export default function AppRoutes() {
       <Route path="/parents-demo/*" element={<ParentsDashboardLayout />} />
       <Route path="/supervisor-demo" element={<SupervisorDashboard />} />
       <Route path="/school-manager-demo" element={<SchoolManagerDashboard />} />
-      
+
 
       {/* Parent Dashboard - New organized version with Layout */}
       <Route element={<PrivateRoute isAuthenticated={isAuthenticated} allowedRoles={["parent"]} userRole={userRole} />}>

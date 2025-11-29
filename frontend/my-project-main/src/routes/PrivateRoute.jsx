@@ -13,9 +13,9 @@ import { AuthContext } from "../contexts/AuthContext";
 */
 const PrivateRoute = ({ isAuthenticated, allowedRoles, userRole, redirectPath = "/login" }) => {
   const { loading, checkAuth } = useContext(AuthContext);
-  
-  console.log('PrivateRoute check:', { loading, isAuthenticated, allowedRoles, userRole, redirectPath });
-  
+
+ console.log('PrivateRoute check:', { loading, isAuthenticated, allowedRoles, userRole, redirectPath });
+
   // If still loading authentication state, show a loading indicator
   if (loading) {
     console.log('Still loading authentication state');
@@ -25,7 +25,7 @@ const PrivateRoute = ({ isAuthenticated, allowedRoles, userRole, redirectPath = 
       </div>
     );
   }
-  
+
   // If user is not authenticated, redirect to login page
   if (!isAuthenticated) {
     console.log('User not authenticated, redirecting to login');
@@ -39,7 +39,7 @@ const PrivateRoute = ({ isAuthenticated, allowedRoles, userRole, redirectPath = 
   }
 
   // If authenticated and role is allowed, render the child route
-  console.log('User authenticated and role allowed, rendering route');
+ // console.log('User authenticated and role allowed, rendering route');
   return <Outlet />;
 };
 

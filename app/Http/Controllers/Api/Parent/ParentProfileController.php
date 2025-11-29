@@ -9,23 +9,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Hash;
 
 class ParentProfileController extends Controller
 {
-    /**
-     * التحقق من أن المستخدم ولي أمر
-     */
-    private function ensureParent($user)
-    {
-        if (($user->role ?? null) !== 3) {
-            abort(response()->json([
-                'success' => false,
-                'message' => 'غير مصرح لك بالوصول لهذه الصفحة'
-            ], 403));
-        }
-    }
-
     /**
      * Get parent profile with children and schools
      * GET /api/parent/profile
@@ -34,16 +20,22 @@ class ParentProfileController extends Controller
     {
         try {
             $user = $request->user();
-            $this->ensureParent($user);
 
+            // Check if user is authenticated and has parent role (role = 3)
+            if (!$user || $user->role !== 3) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized. Parent access only.',
+                ], 403);
+            }
+
+            // Get parent profile data with children and schools
             $profileData = $this->mapParentProfile($user);
 
             return response()->json([
                 'success' => true,
-                'message' => 'تم جلب الملف الشخصي بنجاح',
                 'data' => $profileData,
             ], 200);
-
         } catch (\Exception $e) {
             Log::error('Error fetching parent profile: ' . $e->getMessage(), [
                 'user_id' => $request->user()?->user_id,
@@ -52,7 +44,7 @@ class ParentProfileController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'فشل في جلب بيانات الملف الشخصي',
+                'message' => 'Failed to fetch profile data.',
                 'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
@@ -66,27 +58,35 @@ class ParentProfileController extends Controller
     {
         try {
             $user = $request->user();
-            $this->ensureParent($user);
 
+            // Check if user is authenticated and has parent role
+            if (!$user || $user->role !== 3) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized. Parent access only.',
+                ], 403);
+            }
+
+            // Validation rules
             $validator = Validator::make($request->all(), [
                 'fullName' => 'required|string|min:3|max:50',
                 'phone' => ['required', 'string', 'regex:/^[+]?[0-9]{10,15}$/'],
                 'address' => 'required|string|min:5|max:200',
             ], [
-                'fullName.required' => 'الاسم الكامل مطلوب',
-                'fullName.min' => 'الاسم الكامل يجب أن يكون على الأقل 3 أحرف',
-                'fullName.max' => 'الاسم الكامل يجب ألا يتجاوز 50 حرف',
-                'phone.required' => 'رقم الهاتف مطلوب',
-                'phone.regex' => 'صيغة رقم الهاتف غير صحيحة. يجب أن يكون 10-15 رقماً',
-                'address.required' => 'العنوان مطلوب',
-                'address.min' => 'العنوان يجب أن يكون على الأقل 5 أحرف',
-                'address.max' => 'العنوان يجب ألا يتجاوز 200 حرف',
+                'fullName.required' => 'Full name is required.',
+                'fullName.min' => 'Full name must be at least 3 characters.',
+                'fullName.max' => 'Full name must not exceed 50 characters.',
+                'phone.required' => 'Phone number is required.',
+                'phone.regex' => 'Phone number format is invalid. Must be 10-15 digits.',
+                'address.required' => 'Address is required.',
+                'address.min' => 'Address must be at least 5 characters.',
+                'address.max' => 'Address must not exceed 200 characters.',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'فشل في التحقق من البيانات',
+                    'message' => 'Validation failed.',
                     'errors' => $validator->errors(),
                 ], 422);
             }
@@ -99,13 +99,12 @@ class ParentProfileController extends Controller
 
             // Return updated profile
             $profileData = $this->mapParentProfile($user->fresh());
-            
+
             return response()->json([
                 'success' => true,
-                'message' => 'تم تحديث الملف الشخصي بنجاح',
+                'message' => 'Profile updated successfully.',
                 'data' => $profileData,
             ], 200);
-
         } catch (\Exception $e) {
             Log::error('Error updating parent profile: ' . $e->getMessage(), [
                 'user_id' => $request->user()?->user_id,
@@ -114,7 +113,7 @@ class ParentProfileController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'فشل في تحديث الملف الشخصي',
+                'message' => 'Failed to update profile.',
                 'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
@@ -128,8 +127,16 @@ class ParentProfileController extends Controller
     {
         try {
             $user = $request->user();
-            $this->ensureParent($user);
 
+            // Check if user is authenticated and has parent role
+            if (!$user || $user->role !== 3) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized. Parent access only.',
+                ], 403);
+            }
+
+            // Validation rules for avatar
             $validator = Validator::make($request->all(), [
                 'avatar' => [
                     'required',
@@ -139,17 +146,17 @@ class ParentProfileController extends Controller
                     'dimensions:min_width=100,min_height=100,max_width=2000,max_height=2000'
                 ],
             ], [
-                'avatar.required' => 'صورة الملف الشخصي مطلوبة',
-                'avatar.image' => 'يجب أن يكون الملف صورة',
-                'avatar.mimes' => 'يجب أن تكون الصورة من نوع: jpg, jpeg, png, webp',
-                'avatar.max' => 'يجب ألا تتجاوز حجم الصورة 5MB',
-                'avatar.dimensions' => 'يجب أن تكون أبعاد الصورة بين 100x100 و 2000x2000 بكسل',
+                'avatar.required' => 'Avatar image is required.',
+                'avatar.image' => 'File must be an image.',
+                'avatar.mimes' => 'Avatar must be a file of type: jpg, jpeg, png, webp.',
+                'avatar.max' => 'Avatar size must not exceed 5MB.',
+                'avatar.dimensions' => 'Avatar dimensions must be between 100x100 and 2000x2000 pixels.',
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'فشل في التحقق من البيانات',
+                    'message' => 'Validation failed.',
                     'errors' => $validator->errors(),
                 ], 422);
             }
@@ -162,18 +169,21 @@ class ParentProfileController extends Controller
                 }
             }
 
-            // Store new avatar
             $file = $request->file('avatar');
             $timestamp = time();
             $extension = $file->getClientOriginalExtension();
-            $filename = "parent_{$user->user_id}_{$timestamp}.{$extension}";
-            
+            $filename = "parent_{$user->user_id}_file_{$timestamp}.{$extension}";
+
+            // يتم حفظ الملف داخل storage/app/public/avatars
             $path = $file->storeAs('avatars', $filename, 'public');
 
-            // Update user profile_image with full URL
+            // بناء الرابط الكامل للصورة للـ frontend
             $imageUrl = asset('storage/' . $path);
+
+            // تحديث الداتا بيز
             $user->profile_image = $imageUrl;
             $user->save();
+
 
             return response()->json([
                 'success' => true,
@@ -182,7 +192,6 @@ class ParentProfileController extends Controller
                     'profileImage' => $imageUrl,
                 ],
             ], 200);
-
         } catch (\Exception $e) {
             Log::error('Error updating avatar: ' . $e->getMessage(), [
                 'user_id' => $request->user()?->user_id,
@@ -191,75 +200,7 @@ class ParentProfileController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'فشل في تحديث صورة الملف الشخصي',
-                'error' => config('app.debug') ? $e->getMessage() : null,
-            ], 500);
-        }
-    }
-
-    /**
-     * Change parent password
-     * PUT /api/parent/profile/password
-     */
-    public function changePassword(Request $request)
-    {
-        try {
-            $user = $request->user();
-            $this->ensureParent($user);
-
-            $validator = Validator::make($request->all(), [
-                'current_password' => 'required|string|min:6',
-                'new_password' => 'required|string|min:6|different:current_password',
-                'confirm_password' => 'required|string|same:new_password',
-            ], [
-                'current_password.required' => 'كلمة المرور الحالية مطلوبة',
-                'current_password.min' => 'كلمة المرور الحالية يجب أن تكون 6 أحرف على الأقل',
-                'new_password.required' => 'كلمة المرور الجديدة مطلوبة',
-                'new_password.min' => 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل',
-                'new_password.different' => 'كلمة المرور الجديدة يجب أن تكون مختلفة عن الحالية',
-                'confirm_password.required' => 'تأكيد كلمة المرور مطلوب',
-                'confirm_password.same' => 'كلمة المرور الجديدة وتأكيدها غير متطابقتين',
-            ]);
-
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'فشل التحقق من البيانات',
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            // Verify current password
-            if (!Hash::check($request->current_password, $user->password)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'كلمة المرور الحالية غير صحيحة',
-                    'errors' => [
-                        'current_password' => ['كلمة المرور الحالية غير صحيحة']
-                    ],
-                ], 422);
-            }
-
-            // Update password
-            $user->password = Hash::make($request->new_password);
-            $user->save();
-
-            Log::info('Password changed successfully', ['user_id' => $user->user_id]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'تم تغيير كلمة المرور بنجاح',
-            ], 200);
-
-        } catch (\Exception $e) {
-            Log::error('Error changing password: ' . $e->getMessage(), [
-                'user_id' => $request->user()?->user_id,
-                'trace' => $e->getTraceAsString()
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'حدث خطأ أثناء تغيير كلمة المرور',
+                'message' => 'Failed to update avatar.',
                 'error' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
@@ -267,29 +208,30 @@ class ParentProfileController extends Controller
 
     /**
      * Map User model to parent profile array structure
+     * Private helper method
      */
     private function mapParentProfile(User $user): array
     {
         // Get children with their schools
         $children = ParentChild::where('parent_id', $user->user_id)
-            ->where('status', 'active')
-            ->with(['school' => function($query) {
-                $query->select('school_id', 'name', 'type', 'location', 'region');
+            ->with(['school' => function ($query) {
+                $query->select('school_id', 'name', 'english_name', 'type', 'school_type', 'city', 'region');
             }])
             ->get()
             ->map(function ($child) {
                 $school = $child->school;
-                
+
                 return [
                     'id' => $child->child_id,
                     'name' => $child->child_name,
                     'grade' => $child->child_grade,
                     'section' => $child->child_section,
+                    //'profileImage' => $child->profile_image ? asset('storage/child' . $child->profile_image) : null,
                     'school' => $school ? [
                         'id' => $school->school_id,
-                        'name' => $school->name ?? 'مدرسة غير معروفة',
-                        'type' => $school->type ?? 'غير محدد',
-                        'location' => $school->location ?? '',
+                        'name' => $school->name ?? $school->english_name ?? 'Unknown School',
+                        'type' => $school->type ?? $school->school_type ?? 'Unknown',
+                        'city' => $school->city ?? '',
                         'region' => $school->region ?? '',
                     ] : null,
                 ];
@@ -297,14 +239,12 @@ class ParentProfileController extends Controller
             ->toArray();
 
         return [
-            'fullName' => $user->name ?? 'ولي الأمر',
-            'name' => $user->name ?? 'ولي الأمر',
+            'fullName' => $user->name ?? 'Parent',
             'email' => $user->email ?? '',
             'phone' => $user->phone ?? '',
             'address' => $user->address ?? '',
             'profileImage' => $user->profile_image ?? null,
             'children' => $children,
-            'joined_at' => $user->created_at?->format('Y-m-d'),
         ];
     }
 }

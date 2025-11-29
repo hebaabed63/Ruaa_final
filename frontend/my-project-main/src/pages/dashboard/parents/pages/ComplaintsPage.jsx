@@ -14,6 +14,8 @@ const ComplaintsPage = () => {
   const [attachment, setAttachment] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
+
   const [errors, setErrors] = useState({});
 
   // حرس إضافي لو الـ hook رجّع أي شيء غير Array
@@ -23,7 +25,6 @@ const ComplaintsPage = () => {
   const selectedSchoolDetails = schoolsSafe.find(
     (school) => Number(school.school_id) === Number(selectedSchool)
   );
-
   const validate = () => {
     const newErrors = {};
     if (!selectedSchool) newErrors.school = 'الرجاء اختيار المدرسة';
@@ -37,29 +38,48 @@ const ComplaintsPage = () => {
 const handleSubmit = async (e) => {
   e.preventDefault();
   // validation ... (كما عندك)
-
+  const validationErrors = validate();
+  if (Object.keys(validationErrors).length > 0) {
+    setErrors(validationErrors);
+    return;
+  }
   setIsSubmitting(true);
   setErrors({});
+  setSubmitSuccess(false);
+
 
   try {
     const complaintData = {
       schoolId: Number(selectedSchool),
-      subject,
+      child_id: Number(selectedSchoolDetails?.child_id || 0),
+         subject,
+        priority: 'medium', // قيمة افتراضية للأولوية
       message,
       attachment: attachment || null // <-- **هنا نمرّر File نفسه**، لا .name
     };
 
-    await submitComplaint(complaintData);
-    setSubmitSuccess(true);
+     const result =await submitComplaint(complaintData);
+        console.info('Complaint submission', result);
 
-    // Reset form
-    setSelectedSchool('');
-    setSubject('');
-    setMessage('');
-    setAttachment(null);
-    setTimeout(() => setSubmitSuccess(false), 3000);
-  } catch (error) {
+     // التحقق من success
+    if (result?.success) {
+      setSubmitSuccess(true);
+      setSubmitError(false);
+
+      // Reset form
+      setSelectedSchool("");
+      setSubject("");
+      setMessage("");
+      setAttachment(null);
+     setTimeout(() => setSubmitSuccess(false), 3000);
+
+    } else {
+        setSubmitError(true);
+  }} catch (error) {
+  console.info('Complaint submission', error);
+
     console.error('Error submitting complaint:', error);
+
   } finally {
     setIsSubmitting(false);
   }
@@ -114,6 +134,20 @@ const handleSubmit = async (e) => {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Error Notification */}
+<AnimatePresence>
+  {submitError && (
+    <motion.div
+      initial={{ opacity: 0, y: -20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -20 }}
+      className="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg flex items-center gap-2"
+    >
+      <FaTimes className="text-red-600" />
+      <span>حدث خطأ، لم يتم إرسال الشكوى</span>
+    </motion.div>
+  )}
+</AnimatePresence>
 
       {/* Form Section */}
       <div className="flex justify-center items-start py-12">
@@ -126,7 +160,7 @@ const handleSubmit = async (e) => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* School Select */}
                 <div>
-                  <Select
+                  <select
                     value={selectedSchool}
                     onChange={(e) => setSelectedSchool(e.target.value)}
                     className={`w-full ${!selectedSchool ? 'text-gray-400' : 'text-gray-900'}`}
@@ -138,7 +172,7 @@ const handleSubmit = async (e) => {
                         {school.school_name} - {school.child_name}
                       </option>
                     ))}
-                  </Select>
+                  </select>
 
                   {/* School Info (safe) */}
                   {selectedSchool && selectedSchoolDetails && (
@@ -161,7 +195,7 @@ const handleSubmit = async (e) => {
 
                 {/* Subject Select (safe) */}
                 <div>
-                  <Select
+                  <select
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     className={`w-full ${!subject ? 'text-gray-400' : 'text-gray-900'}`}
@@ -171,7 +205,7 @@ const handleSubmit = async (e) => {
                     {(meta?.types ?? []).map((type) => (
                       <option key={type.key} value={type.key}>{type.label}</option>
                     ))}
-                  </Select>
+                  </select>
                 </div>
               </div>
 
@@ -225,12 +259,16 @@ const handleSubmit = async (e) => {
 
               {/* Submit Button */}
               <div className="pt-4">
+
+
                 <Button
                   type="submit"
                   variant="primary"
                   className="w-full flex items-center justify-center gap-2 bg-primary"
                   disabled={isSubmitting || !selectedSchool}
                   loading={isSubmitting}
+
+
                 >
                   {isSubmitting ? 'جاري الإرسال...' : 'تقديم الشكوى'}
                 </Button>

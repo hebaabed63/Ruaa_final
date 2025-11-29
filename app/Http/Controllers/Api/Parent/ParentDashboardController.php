@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Parent;
 
 use App\Http\Controllers\Controller;
+use App\Models\Evaluation;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\School;
@@ -100,7 +101,7 @@ class ParentDashboardController extends Controller
             ->avg('rating') ?? 0;
 
         // عدد التقييمات المقدمة من ولي الأمر
-        $activeEvaluations = SchoolRating::where('user_id', $user->user_id)
+        $activeEvaluations = Evaluation::where('parent_id', $user->user_id)
             ->count();
 
         // عدد الإشعارات غير المقروءة
@@ -129,14 +130,14 @@ class ParentDashboardController extends Controller
         $activities = collect();
 
         // آخر التقييمات
-        $recentRatings = SchoolRating::where('user_id', $user->user_id)
-            ->with('school:school_id,name')
+        $recentRatings = Evaluation::where('parent_id', $user->user_id)
+            ->with('school')
             ->orderBy('created_at', 'desc')
             ->limit(2)
             ->get()
             ->map(function ($rating) {
                 return [
-                    'id' => 'rating_' . $rating->id,
+                    'id' => 'rating_' . $rating->evaluation_id,
                     'type' => 'rating',
                     'title' => 'تقييم مدرسة',
                     'description' => 'قمت بتقييم مدرسة ' . ($rating->school->name ?? ''),
@@ -211,8 +212,8 @@ class ParentDashboardController extends Controller
                     'rating',
                     'reviews_count',
                     'address',
-                    'city',
-                    'region',
+                    'students_count',
+                    'teachers_count',
                     'type',
                     'level'
                 );
@@ -236,8 +237,8 @@ class ParentDashboardController extends Controller
                 'overallRating' => round($school->rating ?? 0, 1),
                 'reviewsCount' => $school->reviews_count ?? 0,
                 'address' => $school->address,
-                'city' => $school->city,
-                'region' => $school->region,
+                'teachers_count' => $school->teachers_count,
+                'students_count' => $school->students_count,
                 'type' => $school->type,
                 'level' => $school->level,
                 'children' => $children->map(function ($child) {
@@ -313,8 +314,8 @@ class ParentDashboardController extends Controller
             }])->findOrFail($schoolId);
 
             // جلب تقييم ولي الأمر
-            $userRating = SchoolRating::where('school_id', $schoolId)
-                ->where('user_id', $user->user_id)
+            $userRating = Evaluation::where('school_id', $schoolId)
+                ->where('parent_id', $user->user_id)
                 ->first();
 
             // جلب الأبناء في هذه المدرسة

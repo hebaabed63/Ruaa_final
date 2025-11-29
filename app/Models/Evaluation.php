@@ -1,6 +1,4 @@
-    
 <?php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +16,7 @@ class Evaluation extends Model
         'parent_id',
         'supervisor_id',
         'comment',
+         'date',
         'anonymous',
         'would_recommend',
         'status',
@@ -45,6 +44,15 @@ class Evaluation extends Model
     {
         return $this->hasMany(EvaluationCriterion::class, 'evaluation_id', 'evaluation_id');
     }
+     public function items()
+    {
+        return $this->hasMany(EvaluationCriterion::class, 'evaluation_id', 'evaluation_id');
+    }
+   public function evaluationCriteria()
+{
+return $this->hasMany(EvaluationCriterion::class, 'evaluation_id', 'evaluation_id');
+}
+
 
     public function supervisor()
     {

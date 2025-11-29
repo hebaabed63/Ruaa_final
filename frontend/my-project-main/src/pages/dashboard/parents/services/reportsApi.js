@@ -310,6 +310,7 @@ export const getStudentReport = async (childId, term) => {
     });
 
     if (response.data.success) {
+        console.log('reportApi',response.data.data);
       return {
         success: true,
         data: response.data.data
@@ -322,12 +323,12 @@ export const getStudentReport = async (childId, term) => {
     };
   } catch (error) {
     console.error('Error fetching student report:', error);
-    
-    const errorMessage = error.response?.data?.message || 
+
+    const errorMessage = error.response?.data?.message ||
                         error.response?.data?.errors?.child_id?.[0] ||
                         error.response?.data?.errors?.term?.[0] ||
                         'حدث خطأ أثناء جلب التقرير';
-    
+
     return {
       success: false,
       message: errorMessage,

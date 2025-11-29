@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { 
+import {
   FaSchool,
   FaStar,
   FaMapMarkerAlt,
@@ -28,7 +28,6 @@ const SchoolCard = ({ school, index, onViewDetails, onEvaluateSchool, onCompare 
     if (rating >= 3.0) return 'text-yellow-500 bg-yellow-100';
     return 'text-red-500 bg-red-100';
   };
-
   const getRatingText = (rating) => {
     if (rating >= 4.5) return 'ممتاز';
     if (rating >= 3.5) return 'جيد';
@@ -54,8 +53,8 @@ const SchoolCard = ({ school, index, onViewDetails, onEvaluateSchool, onCompare 
 
         <div className="relative z-10">
           <div className="relative h-48 mb-4 overflow-hidden rounded-t-xl">
-            <img 
-src={school1}
+            <img
+           src={`http://localhost:8000/storage/${school.image}`|| school1}
               alt={school.name}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
@@ -110,16 +109,16 @@ src={school1}
 
             {/* الأزرار */}
             <div className="flex flex-col gap-2 mt-3">
-              <Button 
-                variant="primary" 
+              <Button
+                variant="primary"
                 className="w-full bg-primary dark:bg-gray-600"
                 onClick={() => onViewDetails(school)}
               >
                 عرض التفاصيل
               </Button>
-              
-              <Button 
-                variant="outline" 
+
+              <Button
+                variant="outline"
                 className="w-full bg-white border-primary text-primary dark:bg-gray-600 dark:border-gray-600"
                 onClick={() => onEvaluateSchool(school)}
               >
@@ -142,13 +141,13 @@ const SchoolsPage = () => {
   const { mySchools: schools, loading } = useSchools({ myChildren: true });
   const { profile: parentProfile } = useParentProfile();
 
-  const filteredSchools = schools.filter(school => 
+  const filteredSchools = schools.filter(school =>
     school.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     school.location.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleViewDetails = (school) => {
-    navigate(`/dashboard/parents/schools/${school.id}`);
+    navigate(`/schoolProfile/${school.id}`);
   };
 
   const handleEvaluateSchool = (school) => {

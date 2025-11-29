@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { 
+import {
   FaSchool,
-  FaStar, 
+  FaStar,
   FaChartLine,
   FaComments,
   FaBell,
@@ -28,7 +28,7 @@ import {
 import { toast } from 'react-hot-toast';
 
 import { Card, Button, Badge, ProgressBar, Loading } from '../components/ui';
-import { useParentProfile, useDashboardStats, useSchools, useNotifications, useMessages } from '../hooks/useData';
+import {  useDashboardStats, useSchools, useNotifications, useMessages } from '../hooks/useData';
 import ChatWidget from '../components/ChatWidget';
 
 /**
@@ -38,7 +38,7 @@ import ChatWidget from '../components/ChatWidget';
 const StatsCard = ({ title, value, subtitle, icon: Icon, color, trend, loading = false }) => {
   const colorClasses = {
     primary: 'from-primary-500 to-primary-600',
-    success: 'from-green-500 to-green-600', 
+    success: 'from-green-500 to-green-600',
     warning: 'from-yellow-500 to-yellow-600',
     danger: 'from-red-500 to-red-600',
     info: 'from-blue-500 to-blue-600'
@@ -48,17 +48,17 @@ const StatsCard = ({ title, value, subtitle, icon: Icon, color, trend, loading =
     <Card className="relative overflow-hidden h-full">
       {/* Background Gradient */}
       <div className={`absolute inset-0 bg-gradient-to-r ${colorClasses[color]} opacity-5`} />
-      
+
       <div className="relative z-10">
         <div className="flex items-start justify-between mb-4">
           <div className={`p-3 rounded-xl bg-gradient-to-r ${colorClasses[color]} text-white shadow-lg`}>
             <Icon className="text-xl" />
           </div>
-          
+
           {trend && (
             <div className={`flex items-center gap-1 px-2 py-1 rounded-lg text-sm font-medium
-              ${trend.type === 'up' 
-                ? 'bg-green-100 text-green-700' 
+              ${trend.type === 'up'
+                ? 'bg-green-100 text-green-700'
                 : 'bg-red-100 text-red-700'
               }
             `}>
@@ -96,7 +96,7 @@ const ActivityCard = ({ activity, index }) => {
 
   const typeColors = {
     evaluation: 'text-yellow-500',
-    message: 'text-blue-500', 
+    message: 'text-blue-500',
     school: 'text-green-500',
     achievement: 'text-purple-500'
   };
@@ -114,7 +114,7 @@ const ActivityCard = ({ activity, index }) => {
       <div className={`p-2 rounded-lg bg-gray-100 dark:bg-gray-700 ${typeColors[activity.type]}`}>
         <Icon className="text-lg" />
       </div>
-      
+
       <div className="flex-1 min-w-0">
         <h4 className="font-semibold text-gray-900 dark:text-white mb-1">
           {activity.title}
@@ -159,7 +159,7 @@ const QuickSchoolCard = ({ school, index }) => {
     >
       <Card className="relative overflow-hidden group hover:shadow-lg transition-all duration-300">
         <div className="absolute inset-0 bg-gradient-to-br from-primary-500/5 to-blue-500/5" />
-        
+
         <div className="relative z-10">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -175,7 +175,7 @@ const QuickSchoolCard = ({ school, index }) => {
                 </p>
               </div>
             </div>
-            
+
             <Badge variant={school.hasMyChild ? 'success' : 'gray'} size="sm">
               {school.hasMyChild ? 'مدرسة طفلي' : 'أخرى'}
             </Badge>
@@ -192,9 +192,9 @@ const QuickSchoolCard = ({ school, index }) => {
               </div>
             </div>
 
-            <ProgressBar 
-              value={school.overallRating} 
-              max={5} 
+            <ProgressBar
+              value={school.overallRating}
+              max={5}
               color={school.overallRating >= 4.5 ? 'success' : school.overallRating >= 3.5 ? 'primary' : 'warning'}
               size="sm"
               showPercentage={false}
@@ -205,9 +205,9 @@ const QuickSchoolCard = ({ school, index }) => {
               <span>{school.teachersCount} معلم</span>
             </div>
 
-            <Button 
-              variant="ghost" 
-              size="sm" 
+            <Button
+              variant="ghost"
+              size="sm"
               className="w-full group-hover:bg-primary-50 group-hover:text-primary-600 transition-colors"
             >
               <FaEye className="ml-2" />
@@ -253,7 +253,7 @@ const NotificationsDropdown = ({ notifications, unreadCount, onMarkAsRead, onMar
           </span>
         </div>
       </div>
-      
+
       <div className="max-h-80 overflow-y-auto">
         {notifications.slice(0, 5).map((notification) => (
           <motion.div
@@ -285,9 +285,9 @@ const NotificationsDropdown = ({ notifications, unreadCount, onMarkAsRead, onMar
       </div>
 
       <div className="p-4 border-t border-gray-200 dark:border-gray-600">
-        <Button 
-          variant="ghost" 
-          size="sm" 
+        <Button
+          variant="ghost"
+          size="sm"
           className="w-full"
           onClick={() => {
             navigate('/dashboard/parents/notifications');
@@ -368,7 +368,7 @@ const QuickSettings = ({ theme, onThemeToggle, onProfileClick, onSettingsClick, 
 
           {/* Menu Items */}
           <div className="py-2">
-            <button 
+            <button
               className="w-full flex items-center space-x-3 space-x-reverse px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-right"
               onClick={() => {
                 onProfileClick();
@@ -378,8 +378,8 @@ const QuickSettings = ({ theme, onThemeToggle, onProfileClick, onSettingsClick, 
               <FaUser className="text-gray-400" />
               <span className="text-gray-700 dark:text-gray-300">الملف الشخصي</span>
             </button>
-            
-            <button 
+
+            <button
               className="w-full flex items-center space-x-3 space-x-reverse px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-right"
               onClick={() => {
                 onSettingsClick();
@@ -389,8 +389,8 @@ const QuickSettings = ({ theme, onThemeToggle, onProfileClick, onSettingsClick, 
               <FaCog className="text-gray-400" />
               <span className="text-gray-700 dark:text-gray-300">الإعدادات</span>
             </button>
-            
-            <button 
+
+            <button
               className="w-full flex items-center space-x-3 space-x-reverse px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-right"
               onClick={() => {
                 onThemeToggle();
@@ -405,7 +405,7 @@ const QuickSettings = ({ theme, onThemeToggle, onProfileClick, onSettingsClick, 
           </div>
 
           <div className="border-t border-gray-200 dark:border-gray-600 py-2">
-            <button 
+            <button
               className="w-full flex items-center space-x-3 space-x-reverse px-4 py-3 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-right"
               onClick={() => {
                 onLogout();
@@ -428,11 +428,11 @@ const QuickSettings = ({ theme, onThemeToggle, onProfileClick, onSettingsClick, 
  */
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { profile, loading: profileLoading } = useParentProfile();
+ // const { profile, loading: profileLoading } = useParentProfile();
   const { stats, loading: statsLoading } = useDashboardStats();
   const { mySchools, loading: schoolsLoading } = useSchools({ myChildren: true });
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
-  
+
   const [chatOpen, setChatOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -489,7 +489,7 @@ const Dashboard = () => {
           color="primary"
           loading={statsLoading}
         />
-        
+
         <StatsCard
           title="متوسط التقييمات"
           value={statsLoading ? '...' : `${stats?.averageRating || 0}/5`}
@@ -499,7 +499,7 @@ const Dashboard = () => {
           trend={{ type: 'up', value: '+0.2' }}
           loading={statsLoading}
         />
-        
+
         <StatsCard
           title="التقييمات النشطة"
           value={statsLoading ? '...' : stats?.activeEvaluations || 0}
@@ -508,7 +508,7 @@ const Dashboard = () => {
           color="success"
           loading={statsLoading}
         />
-        
+
         <StatsCard
           title="الإشعارات الجديدة"
           value={statsLoading ? '...' : stats?.pendingNotifications || 0}
@@ -521,7 +521,7 @@ const Dashboard = () => {
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
+
         {/* My Schools Section */}
         <div className="lg:col-span-2">
           <motion.div
@@ -542,9 +542,9 @@ const Dashboard = () => {
                     </p>
                   </div>
                 </div>
-                
-                <Button 
-                  variant="outline" 
+
+                <Button
+                  variant="outline"
                   size="sm"
                   onClick={() => navigate('/dashboard/parents/schools')}
                 >
@@ -563,10 +563,10 @@ const Dashboard = () => {
                 ) : mySchools.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {mySchools.slice(0, 4).map((school, index) => (
-                      <QuickSchoolCard 
-                        key={school.id} 
-                        school={school} 
-                        index={index} 
+                      <QuickSchoolCard
+                        key={school.id}
+                        school={school}
+                        index={index}
                       />
                     ))}
                   </div>
@@ -624,9 +624,9 @@ const Dashboard = () => {
                 ) : stats?.recentActivities?.length > 0 ? (
                   <div className="space-y-2 max-h-96 overflow-y-auto">
                     {stats.recentActivities.map((activity, index) => (
-                      <ActivityCard 
-                        key={activity.id} 
-                        activity={activity} 
+                      <ActivityCard
+                        key={activity.id}
+                        activity={activity}
                         index={index}
                       />
                     ))}
@@ -642,8 +642,8 @@ const Dashboard = () => {
               </div>
 
               <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-600">
-                <Button 
-                  variant="ghost" 
+                <Button
+                  variant="ghost"
                   className="w-full"
                   onClick={() => navigate('/dashboard/parents/notifications')}
                 >
@@ -669,27 +669,27 @@ const Dashboard = () => {
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { 
-                label: 'تقييم مدرسة', 
-                icon: FaStar, 
+              {
+                label: 'تقييم مدرسة',
+                icon: FaStar,
                 color: 'from-yellow-500 to-yellow-600',
                 action: () => navigate('/dashboard/parents/evaluations')
               },
-              { 
-                label: 'إرسال رسالة', 
-                icon: FaComments, 
+              {
+                label: 'إرسال رسالة',
+                icon: FaComments,
                 color: 'from-blue-500 to-blue-600',
                 action: () => setChatOpen(true)
               },
-              { 
-                label: 'عرض التقارير', 
-                icon: FaFileAlt, 
+              {
+                label: 'عرض التقارير',
+                icon: FaFileAlt,
                 color: 'from-green-500 to-green-600',
                 action: () => navigate('/dashboard/parents/reports')
               },
-              { 
-                label: 'التقويم', 
-                icon: FaCalendarAlt, 
+              {
+                label: 'التقويم',
+                icon: FaCalendarAlt,
                 color: 'from-purple-500 to-purple-600',
                 action: () => navigate('/dashboard/parents/calendar')
               }
@@ -713,9 +713,9 @@ const Dashboard = () => {
       </motion.div>
 
       {/* Chat Widget */}
-      <ChatWidget 
-        isOpen={chatOpen} 
-        onClose={() => setChatOpen(false)} 
+      <ChatWidget
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
         contacts={[
           { id: 'school1', schoolName: 'مدرسة الأمل الابتدائية', managerName: 'أ. عبدالرحمن السالم' },
           { id: 'school2', schoolName: 'مدرسة النجاح المتوسطة', managerName: 'أ. فاطمة الخالد' }

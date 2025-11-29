@@ -102,8 +102,8 @@ class User extends Authenticatable
     // 🧑‍🏫 مدارس يشرف عليها
     public function supervisedSchools()
     {
-        return $this->belongsToMany(School::class, 'school_supervisors', 'supervisor_id', 'school_id')
-                    ->withPivot('assigned_at');
+        return $this->belongsToMany(School::class, 'supervisor_school', 'supervisor_id', 'school_id');
+                    
     }
 
     // 🧾 تقييمات أعدها كمشرف

@@ -4,13 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\Filterable;
 
 class School extends Model
 {
     use HasFactory;
+    use Filterable;
 
     protected $primaryKey = 'school_id';
-    
+
     protected $fillable = [
         'name',
         'english_name',
@@ -28,8 +30,8 @@ class School extends Model
         'level',
         'principal_name',
         'students_count',
-        'teachers_count',
-        'established',
+        'teachers_count','totalClasses',
+       'established',
         'rating',
         'reviews_count',
         'phone',
@@ -41,7 +43,7 @@ class School extends Model
         'is_active',
         'is_featured',
     ];
-    
+
     protected $casts = [
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
@@ -67,7 +69,7 @@ class School extends Model
             $this->city,
             $this->region,
         ]);
-        
+
         return implode(', ', $parts);
     }
 
@@ -82,7 +84,7 @@ class School extends Model
                 'lng' => (float) $this->longitude,
             ];
         }
-        
+
         return null;
     }
 
@@ -192,7 +194,7 @@ class School extends Model
     // 🧑‍🏫 المشرفون المرتبطون
     public function supervisors()
     {
-        return $this->belongsToMany(User::class, 'school_supervisors', 'school_id', 'supervisor_id')
+        return $this->belongsToMany(User::class, 'supervisor_school', 'school_id', 'supervisor_id')
                     ->withPivot('assigned_at');
     }
 
@@ -213,4 +215,22 @@ class School extends Model
     {
         return $this->hasMany(Conversation::class, 'school_id');
     }
+
+    // 🏆 الإنجازات
+public function achievements()
+{
+    return $this->hasMany(Achievement::class, 'school_id', 'school_id');
+}
+
+// 🎯 الأنشطة
+public function activities()
+{
+    return $this->hasMany(Activity::class, 'school_id', 'school_id');
+}
+public function posts()
+{
+    return $this->hasMany(Post::class, 'school_id');
+}
+
+
 }

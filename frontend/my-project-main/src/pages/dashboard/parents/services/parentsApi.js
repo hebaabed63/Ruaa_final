@@ -15,8 +15,8 @@ const getDashboardStats = async () => {
         // ✅ الاسم من user_info (مش user_name)
         userName: user_name || 'ولي الأمر',
 
-        totalSchools: statistics?.schools_count || 0,
-        averageRating: statistics?.average_rating || 0,
+        totalSchools: children_schools.length || 0,
+        averageRating: statistics?.averageRating || 0,
         activeEvaluations: Array.isArray(children_schools) ? children_schools.length : 0,
 
         pendingNotifications: Array.isArray(recent_notifications)
@@ -59,27 +59,31 @@ const getSchools = async (filters = {}) => {
       if (response.data?.success) {
         const children_schools = response.data.data.children_schools || [];
         const schools = children_schools.map(child => {
-          const s = child.school || {};
           // نحاول نتعامل مع اختلاف أسماء الحقول (name / school_name ، id / school_id)
-          const schoolId = s.school_id ?? s.id;
-          const schoolName = s.name ?? s.school_name ?? 'مدرسة';
+          const schoolId = child.school_id ?? child.id;
+          const schoolName = child.name ?? child.school_name ?? 'مدرسة';
           return {
             id: schoolId,
             name: schoolName,
-            type: s.type || s.school_type || 'غير محدد',
-            location: [s.city, s.region].filter(Boolean).join(' - '),
-            address: s.address,
-            overallRating: parseFloat(s.rating) || 0,
-            ratingsCount: s.reviews_count || 0,
+            type: child.type || child.school_type || 'غير محدد',
+            location:child.address,
+            address: child.address,
+            overallRating: child.overallRating || 0,
+            ratingsCount: child.reviews_count || 0,
             description: `مدرسة ${schoolName}`,
             image:
-              s.image ||
-              s.logo ||
-              s.cover_image ||
+              child.image ||
+              child.logo ||
+              child.cover_image ||
               'https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=400&h=250&fit=crop',
             hasMyChild: true,
-            childName: child.child_name || child.name,
-            childGrade: child.child_grade || child.grade
+
+            childName: child.children[0].name ,
+            childGrade: child.children[0].grade,
+           studentsCount:child.students_count,
+           teachersCount:child.teachers_count
+
+
           };
         });
 
@@ -279,8 +283,10 @@ const getParentProfile = async () => {
 /** Update parent profile */
 const updateParentProfile = async (payload) => {
   const res = await api.put('/parent/profile', payload);
-  if (!res.data?.success) throw new Error(res.data?.message || 'Failed to update profile');
-  return await getParentProfile();
+  console.info('response',res)
+if ('success' in res.data && !res.data.success) {
+  throw new Error(res.data.message || 'Failed to update profile');
+}  return await getParentProfile();
 };
 
 /** Update parent avatar */
@@ -344,14 +350,20 @@ const submitSchoolEvaluation = async (schoolId, evaluation) => {
     criterion_id: c.criterion_id,  // لا تغير
     score: c.rating || 3            // ⚠️ يجب أن يكون 'score' وليس 'rating'
   }));
-
+console.info('criteria',criteriaArray)
   const res = await api.post(`/parent/schools/${schoolId}/evaluation`, {
     criteria: criteriaArray,
     comment: evaluation.comment || '',
     date: evaluation.evaluation_date || new Date().toISOString().split('T')[0], // إعادة التسمية لـ 'date'
   });
+console.info('res',res)
 
-  if (!res.data?.success) throw new Error(res.data?.message || 'Failed to submit evaluation');
+  if (!res.data?.success){
+    console.info('res error',res.data?.message )
+
+    throw new Error(res.data?.message || 'Failed to submit evaluation')
+
+};
   return res.data;
 };
 

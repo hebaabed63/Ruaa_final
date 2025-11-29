@@ -30,7 +30,7 @@ export const fetchChildrenSchools = async () => {
 export const fetchComplaints = async () => {
   const response = await api.get('/parent/complaints');
   const complaints = response.data || [];
-  
+
   // Map backend fields to frontend fields
   return complaints.map(complaint => ({
     id: complaint.id,
@@ -52,26 +52,36 @@ export const fetchComplaints = async () => {
 
 // services/complaintsApi.js
 export const submitComplaint = async (complaintData) => {
-  const formData = new FormData();
-  
-  // Map frontend fields to backend fields
-  formData.append('school_id', complaintData.schoolId);
-  formData.append('type', complaintData.subject);
-  formData.append('description', complaintData.message);
-  
-  // Attach file if provided
-  if (complaintData.attachment && complaintData.attachment instanceof File) {
-    formData.append('attachment', complaintData.attachment);
-  }
-  
-  const response = await api.post('/parent/complaints', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data'
+  try {
+      console.info('submitComplaint formData entries:',complaintData);
+
+    const formData = new FormData();
+    formData.append('school_id', complaintData.schoolId);
+    formData.append('type', complaintData.subject);
+    formData.append('description', complaintData.message);
+
+    if (complaintData.attachment instanceof File) {
+      formData.append('attachment', complaintData.attachment);
     }
-  });
-  
-  return response;
+    const response = await api.post('/parent/complaints', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+
+    const payload = response?.data;
+    const newRaw = payload?.data ?? payload;
+    console.info('submitComplaint response payload:', payload);
+    return {
+      success: payload?.success ?? true,
+      data: newRaw
+    };
+
+  } catch (err) {
+    console.info('submitComplaint error:', err);
+    const errorMessage = err?.response?.data?.message || 'حدث خطأ أثناء إرسال الشكوى';
+    throw new Error(errorMessage);
+  }
 };
+
 
 
 

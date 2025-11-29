@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { 
+import {
   FaSchool,
-  FaStar, 
+  FaStar,
   FaChartLine,
   FaComments,
   FaBell,
@@ -49,14 +49,14 @@ const getTypeColor = (type) => COLORS_BY_TYPE[type] || 'text-gray-500';
 const StatsCard = ({ title, value, icon: Icon, color, loading = false, suffix }) => {
   const colorClasses = {
     primary: 'text-primary-500',
-    success: 'text-green-500', 
+    success: 'text-green-500',
     warning: 'text-yellow-500',
     danger: 'text-cyan-500',
     info: 'text-black-500'
   };
 
   const colorStatisticClasses = {
-    success: 'text-green-500', 
+    success: 'text-green-500',
     info: 'text-gray-500'
   };
 
@@ -127,8 +127,9 @@ const SchoolCard = ({ school, index, onViewDetails, onEvaluateSchool, onCompare 
 
         <div className="relative z-10">
           <div className="relative h-48 mb-4 overflow-hidden rounded-t-xl">
-            <img 
-src={school1}
+            <img
+             src={`http://localhost:8000/storage/${school.image}`|| school1}
+
               alt={school.name}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
@@ -184,16 +185,16 @@ src={school1}
 
             {/* الأزرار */}
             <div className="flex flex-col gap-2 mt-3">
-              <Button 
-                variant="primary" 
+              <Button
+                variant="primary"
                 className="w-full bg-primary dark:bg-gray-600"
                 onClick={() => onViewDetails(school)}
               >
                 عرض التفاصيل
               </Button>
-              
-              <Button 
-                variant="outline" 
+
+              <Button
+                variant="outline"
                 className="w-full bg-white border-primary text-primary dark:bg-gray-600 dark:border-gray-600"
                 onClick={() => onEvaluateSchool(school)}
               >
@@ -213,11 +214,11 @@ src={school1}
  */
 const ParentsDashboard = () => {
   const navigate = useNavigate();
-  const { profile, loading: profileLoading } = useParentProfile();
+ // const { profile, loading: profileLoading } = useParentProfile();
   const { stats, loading: statsLoading } = useDashboardStats();
   const { mySchools, loading: schoolsLoading } = useSchools({ myChildren: true });
   const { notifications } = useNotifications();
-  
+
   // Handle view details
   const handleViewDetails = (school) => {
     navigate(`/dashboard/parents/schools/${school.id}`);
@@ -244,7 +245,7 @@ const ParentsDashboard = () => {
       >
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
-            أهلا {profile?.fullName?.split(' ')[0] || 'ولي الأمر'}!
+            أهلا {stats?.userName?.split(' ')[0] || 'ولي الأمر'}!
           </h1>
           <p className="text-gray-600 dark:text-gray-400 mt-2">
             هذه لوحة التحكم الخاصة بك لمتابعة مدارس أبنائك والأنشطة المتعلقة بهم
@@ -329,9 +330,9 @@ const ParentsDashboard = () => {
                 ) : mySchools.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {mySchools.map((school, index) => (
-                      <SchoolCard 
-                        key={school.id} 
-                        school={school} 
+                      <SchoolCard
+                        key={school.id}
+                        school={school}
                         index={index}
                         onViewDetails={handleViewDetails}
                         onEvaluateSchool={handleEvaluateSchool}
@@ -383,9 +384,9 @@ const ParentsDashboard = () => {
   {statsLoading ? (
     <>
       {[1, 2, 3].map((i) => (
-        <div 
-          key={i} 
-          className="flex items-center gap-4 p-4 rounded-xl bg-gray-100 animate-pulse" 
+        <div
+          key={i}
+          className="flex items-center gap-4 p-4 rounded-xl bg-gray-100 animate-pulse"
         />
       ))}
     </>
@@ -433,8 +434,8 @@ const ParentsDashboard = () => {
 
       {/* View All Button */}
       <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-600">
-        <Button 
-          variant="ghost" 
+        <Button
+          variant="ghost"
           className="w-full"
           onClick={() => navigate('/dashboard/parents/notifications')}
         >
@@ -459,34 +460,34 @@ const ParentsDashboard = () => {
     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6 ">
       الإجراءات السريعة
     </h2>
-    
+
     {/* Quick Actions Grid */}
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
       {[
-        { 
-          label: 'تقييم مدرسة', 
-          icon: FaStar, 
+        {
+          label: 'تقييم مدرسة',
+          icon: FaStar,
           color: 'text-[#64C8CC]',
           action: () => navigate('/dashboard/parents/evaluations'),
           description: 'تقييم مدارس أبنائك ومشاركة تجربتكم'
         },
-        { 
-          label: 'إرسال رسالة', 
-          icon: FaComments, 
+        {
+          label: 'إرسال رسالة',
+          icon: FaComments,
           color: 'text-[#30A1DB]',
           action: () => navigate('/dashboard/parents/chat'),
           description: 'التواصل المباشر مع إدارة مدارس أبنائك'
         },
-        { 
-          label: 'التقارير', 
-          icon: FaFileAlt, 
+        {
+          label: 'التقارير',
+          icon: FaFileAlt,
           color: 'text-[#1CB654]',
           action: () => navigate('/dashboard/parents/reports'),
           description: 'عرض جميع التقارير المتعلقة بأبنائك'
         },
-        { 
-          label: 'التقويم', 
-          icon: FaCalendarAlt, 
+        {
+          label: 'التقويم',
+          icon: FaCalendarAlt,
           color: 'text-[#9F45F2]',
           action: () => navigate('/dashboard/parents/calendar'),
           description: 'عرض التواريخ والفعاليات المهمة'
@@ -494,7 +495,7 @@ const ParentsDashboard = () => {
       ].map((action, index) => {
         // Safe fallback for icon
         const ActionIcon = action.icon || FaInfo;
-        
+
         return (
         <motion.button
           key={action.label}

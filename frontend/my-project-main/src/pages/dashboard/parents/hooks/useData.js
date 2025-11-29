@@ -4,17 +4,11 @@
 // =============================================================================
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { 
-  getDashboardData,
-  getProfile,
-  getSchools,
-  getNotifications,
-  getComplaints
-} from '../services/api';
+import { parentsAPI } from '../services/parentsApi';
 import { handleAPIError } from '../services/api';
 
-// Import our new hooks (commented out if not exists)
-// import { useReportsData, useCalendarData } from './useReports';
+// Import our new hooks
+import { useReportsData, useCalendarData } from './useReports';
 
 /**
  * هوك لإدارة بيانات ولي الأمر
@@ -29,10 +23,8 @@ export const useParentProfile = () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await getProfile();
-      if (response.success) {
-        setProfile(response.data);
-      }
+      const data = await parentsAPI.getParentProfile();
+      setProfile(data);
     } catch (err) {
       setError(handleAPIError(err));
     } finally {
@@ -56,24 +48,17 @@ export const useParentProfile = () => {
  * هوك لإدارة إحصائيات لوحة التحكم
  * Hook for managing dashboard statistics
  */
-
-/**
- * هوك لإدارة إحصائيات لوحة التحكم
- * Hook for managing dashboard statistics
- */
 export const useDashboardStats = () => {
-  const [data, setData] = useState(null);
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchDashboardData = useCallback(async () => {
+  const fetchStats = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await getDashboardData();
-      if (response.success) {
-        setData(response.data);
-      }
+      const data = await parentsAPI.getDashboardStats();
+      setStats(data);
     } catch (err) {
       setError(handleAPIError(err));
     } finally {
@@ -82,18 +67,14 @@ export const useDashboardStats = () => {
   }, []);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
+    fetchStats();
+  }, [fetchStats]);
 
   return {
-    data,
-    stats: data?.statistics,
-    notifications: data?.recent_notifications,
-    schools: data?.children_schools,
-    userName: data?.user_name,
+    stats,
     loading,
     error,
-    refetch: fetchDashboardData
+    refetch: fetchStats
   };
 };
 
@@ -112,11 +93,9 @@ export const useSchools = (initialFilters = {}) => {
     try {
       setLoading(true);
       setError(null);
-      const response = await getSchools();
-      if (response.success) {
-        setSchools(response.data.schools || []);
-        setTotal(response.data.total || 0);
-      }
+      const data = await parentsAPI.getSchools(currentFilters);
+      setSchools(data.schools);
+      setTotal(data.total);
     } catch (err) {
       setError(handleAPIError(err));
     } finally {
@@ -181,14 +160,12 @@ export const useSchoolDetails = (schoolId) => {
 
   const fetchSchoolDetails = useCallback(async (id) => {
     if (!id) return;
-    
+
     try {
       setLoading(true);
       setError(null);
-      // سيتم إضافة API لتفاصيل المدرسة لاحقاً
-      // const data = await getSchoolDetails(id);
-      // setSchool(data);
-      setSchool(null);
+      const data = await parentsAPI.getSchoolDetails(id);
+      setSchool(data);
     } catch (err) {
       setError(handleAPIError(err));
     } finally {
@@ -221,12 +198,14 @@ export const useNotifications = () => {
     try {
       setLoading(true);
       setError(null);
-      
-      const response = await getNotifications();
-      
-      if (response.success) {
-        setNotifications(response.data.notifications || []);
-      }
+
+      // Import the notifications API
+      const { default: notificationsAPI } = await import('../services/notificationsApi');
+
+      // Fetch all notifications
+      const data = await notificationsAPI.fetchNotifications();
+
+      setNotifications(data);
     } catch (err) {
       setError(handleAPIError(err));
     } finally {
@@ -242,10 +221,10 @@ export const useNotifications = () => {
     try {
       const { default: notificationsAPI } = await import('../services/notificationsApi');
       await notificationsAPI.markAsRead(notificationId);
-      
-      setNotifications(prev => 
-        prev.map(notif => 
-          notif.id === notificationId 
+
+      setNotifications(prev =>
+        prev.map(notif =>
+          notif.id === notificationId
             ? { ...notif, read: true }
             : notif
         )
@@ -259,10 +238,10 @@ export const useNotifications = () => {
     try {
       const { default: notificationsAPI } = await import('../services/notificationsApi');
       await notificationsAPI.markAsUnread(notificationId);
-      
-      setNotifications(prev => 
-        prev.map(notif => 
-          notif.id === notificationId 
+
+      setNotifications(prev =>
+        prev.map(notif =>
+          notif.id === notificationId
             ? { ...notif, read: false }
             : notif
         )
@@ -276,10 +255,10 @@ export const useNotifications = () => {
     try {
       const { default: notificationsAPI } = await import('../services/notificationsApi');
       await notificationsAPI.archiveNotification(notificationId);
-      
-      setNotifications(prev => 
-        prev.map(notif => 
-          notif.id === notificationId 
+
+      setNotifications(prev =>
+        prev.map(notif =>
+          notif.id === notificationId
             ? { ...notif, archived: true }
             : notif
         )
@@ -293,8 +272,8 @@ export const useNotifications = () => {
     try {
       const { default: notificationsAPI } = await import('../services/notificationsApi');
       await notificationsAPI.markAllAsRead();
-      
-      setNotifications(prev => 
+
+      setNotifications(prev =>
         prev.map(notif => ({ ...notif, read: true }))
       );
     } catch (err) {
@@ -329,9 +308,9 @@ export const useNotifications = () => {
   const filterBySearch = useCallback((searchTerm) => {
     if (!searchTerm) return notifications;
     const term = searchTerm.toLowerCase();
-    return notifications.filter(n => 
-      n.schoolName.toLowerCase().includes(term) || 
-      n.title.toLowerCase().includes(term) || 
+    return notifications.filter(n =>
+      n.schoolName.toLowerCase().includes(term) ||
+      n.title.toLowerCase().includes(term) ||
       n.message.toLowerCase().includes(term) ||
       (n.childName && n.childName.toLowerCase().includes(term)) ||
       (n.subject && n.subject.toLowerCase().includes(term)) ||
@@ -352,13 +331,13 @@ export const useNotifications = () => {
     const principalCount = notifications.filter(n => n.type === 'principal' && !(n.archived || false)).length;
     const chatCount = notifications.filter(n => n.type === 'chat' && !(n.archived || false)).length;
     const totalCount = notifications.filter(n => !(n.archived || false)).length;
-    return { 
-      achievement: achievementCount, 
-      improvement: improvementCount, 
+    return {
+      achievement: achievementCount,
+      improvement: improvementCount,
       performance: performanceCount,
       principal: principalCount,
       chat: chatCount,
-      total: totalCount 
+      total: totalCount
     };
   }, [notifications]);
 
@@ -392,9 +371,7 @@ export const useEvaluations = () => {
     try {
       setLoading(true);
       setError(null);
-      // استخدام submitSchoolEvaluation من api.js
-      const { submitSchoolEvaluation } = await import('../services/api');
-      const result = await submitSchoolEvaluation(schoolId, evaluation);
+      const result = await parentsAPI.submitEvaluation(schoolId, evaluation);
       return result;
     } catch (err) {
       const errorMessage = handleAPIError(err);
@@ -424,12 +401,12 @@ export const useMessages = (schoolId) => {
 
   const fetchMessages = useCallback(async (id) => {
     if (!id) return;
-    
+
     try {
       setLoading(true);
       setError(null);
-      // سيتم إضافة API للرسائل لاحقاً
-      setMessages([]);
+      const data = await parentsAPI.getMessages(id);
+      setMessages(data);
     } catch (err) {
       setError(handleAPIError(err));
     } finally {
@@ -443,21 +420,23 @@ export const useMessages = (schoolId) => {
 
   const sendMessage = useCallback(async (message) => {
     if (!schoolId || !message.trim()) return;
-    
+
     try {
       setSending(true);
       setError(null);
-      // سيتم إضافة API لإرسال الرسائل لاحقاً
+      const result = await parentsAPI.sendMessage(schoolId, message);
+
+      // Add message to local state immediately for better UX
       const newMessage = {
-        id: Date.now(),
+        id: result.messageId,
         from: 'parent',
         text: message,
-        timestamp: new Date().toISOString(),
+        timestamp: result.timestamp,
         read: true
       };
-      
+
       setMessages(prev => [...prev, newMessage]);
-      return newMessage;
+      return result;
     } catch (err) {
       const errorMessage = handleAPIError(err);
       setError(errorMessage);
@@ -574,7 +553,7 @@ export const useChat = () => {
         timestamp: new Date().toISOString(),
         read: false
       };
-      
+
       setMessages(prev => [...prev, newMessage]);
       return newMessage;
     } catch (err) {
@@ -645,7 +624,7 @@ export const useSearch = (items, searchFields) => {
 
   const filteredItems = useMemo(() => {
     if (!searchTerm.trim()) return items;
-    
+
     return items.filter(item => {
       return searchFields.some(field => {
         const value = field.split('.').reduce((obj, key) => obj?.[key], item);
@@ -662,7 +641,7 @@ export const useSearch = (items, searchFields) => {
       const bValue = sortBy.split('.').reduce((obj, key) => obj?.[key], b);
 
       if (typeof aValue === 'string') {
-        return sortOrder === 'asc' 
+        return sortOrder === 'asc'
           ? aValue.localeCompare(bValue)
           : bValue.localeCompare(aValue);
       }
@@ -714,7 +693,7 @@ export const useUISettings = () => {
 
   useEffect(() => {
     localStorage.setItem('parentsUI_settings', JSON.stringify(settings));
-    
+
     // Apply theme to document
     document.documentElement.setAttribute('data-theme', settings.theme);
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
@@ -732,7 +711,7 @@ export const useUISettings = () => {
       // Import the theme API
       const { default: themeAPI } = await import('../services/themeApi');
       const result = await themeAPI.toggleTheme();
-      
+
       if (result.success) {
         updateSetting('theme', result.theme);
       }
@@ -754,5 +733,5 @@ export const useUISettings = () => {
   };
 };
 
-// Export our new hooks (commented out if not exists)
-// export { useReportsData, useCalendarData };
+// Export our new hooks
+export { useReportsData, useCalendarData };

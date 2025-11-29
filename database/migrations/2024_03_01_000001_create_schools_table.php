@@ -14,9 +14,8 @@ return new class extends Migration
             $table->string('logo')->nullable();
             $table->string('cover_image')->nullable();
             $table->text('address');
-            $table->enum('type', ['primary', 'preparatory', 'secondary']);
+            $table->enum('type', ['primary', 'preparatory', 'secondary','private']);
             $table->json('certifications')->nullable();
-            $table->json('achievements')->nullable();
             $table->timestamps();
         });
     }

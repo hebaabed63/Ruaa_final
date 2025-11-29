@@ -3,275 +3,336 @@
 namespace App\Http\Controllers\Api\public;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\School;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 class SchoolController extends Controller
 {
-    // عرض جميع المدارس
-    public function index(Request $request)
+    /**
+     * Get all schools with pagination and filters
+     * GET /api/schools
+     */
+
+    public function index(Request $request): JsonResponse
     {
-        try {
-            $query = School::query();
-            
-            // البحث بالاسم
-            if ($request->has('search') && !empty($request->search)) {
-                $query->where('name', 'like', '%' . $request->search . '%')
-                      ->orWhere('address', 'like', '%' . $request->search . '%');
-            }
-            
-            // التصفية حسب النوع (ابتدائي، متوسط، ثانوي)
-            if ($request->has('type') && !empty($request->type)) {
-                // Map Arabic type values to English for database query
-                $typeMapping = [
-                    'ابتدائي' => 'primary',
-                    'متوسط' => 'preparatory',
-                    'ثانوي' => 'secondary'
-                ];
-                
-                $englishType = $typeMapping[$request->type] ?? $request->type;
-                $query->where('type', $englishType);
-            }
-            
-            // الترتيب
-            $sortBy = $request->get('sortBy', 'created_at');
-            $sortOrder = $request->get('sortOrder', 'desc');
-            $query->orderBy($sortBy, $sortOrder);
-            
-            // التصفح مع التقسيم
-            $perPage = $request->get('per_page', 15);
-            $schools = $query->paginate($perPage);
-            
-            // Map English type values to Arabic for response
-            $typeMapping = [
-                'primary' => 'ابتدائي',
-                'preparatory' => 'متوسط',
-                'secondary' => 'ثانوي'
-            ];
-            
-            // Transform the data to use Arabic type values
-            $schools->getCollection()->transform(function ($school) use ($typeMapping) {
-                $school->type = $typeMapping[$school->type] ?? $school->type;
-                return $school;
-            });
-            
-            return response()->json([
-                'success' => true,
-                'data' => $schools,
-                'message' => 'تم جلب قائمة المدارس بنجاح'
-            ]);
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'حدث خطأ أثناء جلب قائمة المدارس: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-    
-    // عرض تفاصيل مدرسة واحدة
-    public function show($id)
-    {
-        try {
-            $school = School::with(['ratings', 'complaints'])->findOrFail($id);
-            
-            // Map English type values to Arabic for response
-            $typeMapping = [
-                'primary' => 'ابتدائي',
-                'preparatory' => 'متوسط',
-                'secondary' => 'ثانوي'
-            ];
-            
-            $school->type = $typeMapping[$school->type] ?? $school->type;
-            
-            // حساب متوسط التقييم
-            $averageRating = $school->ratings()->avg('rating') ?? 0;
-            $totalRatings = $school->ratings()->count();
-            
-            // إحصائيات إضافية
-            $school->average_rating = round($averageRating, 1);
-            $school->total_ratings = $totalRatings;
-            $school->complaints_count = $school->complaints()->count();
-            
-            return response()->json([
-                'success' => true,
-                'data' => $school,
-                'message' => 'تم جلب تفاصيل المدرسة بنجاح'
-            ]);
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'المدرسة غير موجودة'
-            ], 404);
-        }
-    }
-    
-    // إنشاء مدرسة جديدة (للأدمين فقط)
-    public function store(Request $request)
-    {
-        try {
-            $validated = $request->validate([
-                'name' => 'required|string|max:255',
-                'address' => 'required|string',
-                'type' => 'required|string|in:primary,preparatory,secondary',
-                // Removed fields that don't exist in the current schema
-            ]);
-            
-            $schoolData = [
-                'name' => $validated['name'],
-                'address' => $validated['address'],
-                'type' => $validated['type']  // Store English values as expected by the database
-            ];
-            
-            $school = School::create($schoolData);
-            
-            // Map English type values to Arabic for response
-            $typeMapping = [
-                'primary' => 'ابتدائي',
-                'preparatory' => 'متوسط',
-                'secondary' => 'ثانوي'
-            ];
-            
-            $school->type = $typeMapping[$school->type] ?? $school->type;
-            
-            return response()->json([
-                'success' => true,
-                'data' => $school,
-                'message' => 'تم إنشاء المدرسة بنجاح'
-            ], 201);
-            
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'خطأ في البيانات المدخلة',
-                'errors' => $e->errors()
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'حدث خطأ أثناء إنشاء المدرسة: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-    
-    // تحديث بيانات المدرسة
-    public function update(Request $request, $id)
-    {
-        try {
-            $school = School::findOrFail($id);
-            
-            $validated = $request->validate([
-                'name' => 'sometimes|required|string|max:255',
-                'address' => 'sometimes|required|string',
-                'type' => 'sometimes|required|string|in:primary,preparatory,secondary',
-                // Removed fields that don't exist in the current schema
-            ]);
-            
-            $updateData = [];
-            if (isset($validated['name'])) {
-                $updateData['name'] = $validated['name'];
-            }
-            if (isset($validated['address'])) {
-                $updateData['address'] = $validated['address'];
-            }
-            if (isset($validated['type'])) {
-                $updateData['type'] = $validated['type'];  // Store English values as expected by the database
-            }
-            
-            $school->update($updateData);
-            
-            // Map English type values to Arabic for response
-            $typeMapping = [
-                'primary' => 'ابتدائي',
-                'preparatory' => 'متوسط',
-                'secondary' => 'ثانوي'
-            ];
-            
-            $school->type = $typeMapping[$school->type] ?? $school->type;
-            
-            return response()->json([
-                'success' => true,
-                'data' => $school->fresh(),
-                'message' => 'تم تحديث بيانات المدرسة بنجاح'
-            ]);
-            
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'خطأ في البيانات المدخلة',
-                'errors' => $e->errors()
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'حدث خطأ أثناء تحديث المدرسة: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-    
-    // حذف المدرسة (للأدمين فقط)
-    public function destroy($id)
-    {
-        try {
-            $school = School::findOrFail($id);
-            $school->delete();
-            
-            return response()->json([
-                'success' => true,
-                'message' => 'تم حذف المدرسة بنجاح'
-            ]);
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'حدث خطأ أثناء حذف المدرسة: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-    
-    // إحصائيات المدارس
-    public function statistics()
-    {
-        try {
-            $totalSchools = School::count();
-            
-            // Get schools by type and map English to Arabic
-            $schoolsByType = School::selectRaw('type, COUNT(*) as count')
-                                   ->groupBy('type')
-                                   ->get();
-            
-            // Map English type values to Arabic for response
-            $typeMapping = [
-                'primary' => 'ابتدائي',
-                'preparatory' => 'متوسط',
-                'secondary' => 'ثانوي'
-            ];
-            
-            $schoolsByType->transform(function ($item) use ($typeMapping) {
-                $item->type = $typeMapping[$item->type] ?? $item->type;
-                return $item;
-            });
-            
-            // We don't have region column, so we'll skip schools_by_region
-            
+         try {
+            $perPage = $request->get('limit', 3);
+            $sortBy  = $request->get('sortBy', 'created_at');
+            $order   = $request->get('order', 'desc');
+
+            $schools = School::query()
+                ->active()
+                ->filter($request)
+                ->orderBy($sortBy, $order)
+                ->paginate($perPage);
+
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'total_schools' => $totalSchools,
-                    'schools_by_type' => $schoolsByType,
-                    // Removed schools_by_region since we don't have that column
+                    'schools' => $schools->items(),
+                    'total' => $schools->total(),
+                    'current_page' => $schools->currentPage(),
+                    'last_page' => $schools->lastPage(),
+                    'per_page' => $schools->perPage(),
                 ],
-                'message' => 'تم جلب إحصائيات المدارس بنجاح'
+                'message' => 'تم جلب المدارس بنجاح',
             ]);
-            
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'حدث خطأ أثناء جلب الإحصائيات: ' . $e->getMessage()
+                'message' => 'حدث خطأ أثناء جلب المدارس',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+
+
+    }
+
+    /**
+     * Get a single school by ID
+     * GET /api/schools/{id}
+     */
+    public function show($id): JsonResponse
+    {
+        try {
+
+            $school = School::where('school_id', $id)->active()->first();
+
+            if (!$school) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'المدرسة غير موجودة',
+                ], 404);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => $school,
+                'message' => 'تم جلب بيانات المدرسة بنجاح',
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء جلب بيانات المدرسة',
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
+
+    /**
+     * Get best schools (highest rating)
+     * GET /api/schools/best
+     */
+    public function best(Request $request): JsonResponse
+    {
+        try {
+            $limit = $request->get('limit', 3);
+
+            $schools = School::query()->best($limit)
+            ->get()
+            ->map(function ($s) {
+            return [
+                'school_id'     => $s->school_id,
+                'name'           => $s->name,
+                 'manager'      => $s-> principal_name?? null ,
+                'student_count' => (int)($s->students_count ?? 0),
+                'level'          => $s->level,
+                'description'=>'مناهج تعليميَّة، كادر تعليمي مُؤهل وذو خبرة عالية، أنشطة لا منهجيَّة متنوعة',
+                'rating'         => round((float)($s->rating ?? 0), 2),
+                'reviews_count'  => (int)($s->reviews_count ?? 0),
+                // أعطِ روابط صور كاملة:
+                'logo_url'       => $s->logo ? asset('storage/'.$s->logo) : null,
+                'cover_url'      => $s->cover_image ? asset('storage/'.$s->cover_image) : null,
+            ];
+              });
+
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'schools' => $schools,
+                    'total' => $schools->count(),
+                ],
+                'message' => 'تم جلب أفضل المدارس بنجاح',
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء جلب أفضل المدارس',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Get schools by region
+     * GET /api/schools/by-region
+     */
+    public function byRegion(Request $request): JsonResponse
+    {
+        try {
+            $region = $request->get('region');
+
+            if (!$region) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'يجب تحديد المنطقة',
+                ], 400);
+            }
+
+            $schools = School::active()
+                            ->byRegion($region)
+                            ->orderBy('rating', 'desc')
+                            ->get();
+
+
+                            
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'schools' => $schools,
+                    'total' => $schools->count(),
+                    'region' => $region,
+                ],
+                'message' => 'تم جلب المدارس حسب المنطقة بنجاح',
+            ], 200);
+
+
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء جلب المدارس',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Get recently added schools
+     * GET /api/schools/recent
+     */
+    public function recent(Request $request): JsonResponse
+    {
+        try {
+            $limit = $request->get('limit', 3);
+            $schools = School::recent($limit)->get();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'schools' => $schools,
+                    'total' => $schools->count(),
+                ],
+                'message' => 'تم جلب المدارس المضافة حديثاً بنجاح',
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء جلب المدارس',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Search schools
+     * GET /api/schools/search
+     */
+    public function search(Request $request): JsonResponse
+    {
+        try {
+            $query = School::query()->active();
+
+            // Search by query string
+            if ($request->has('q') && $request->q) {
+                $query->search($request->q);
+            }
+
+            // Apply filters
+            if ($request->has('region') && $request->region) {
+                $query->byRegion($request->region);
+            }
+
+            if ($request->has('type') && $request->type) {
+                $query->bySchoolType($request->type);
+            }
+
+            if ($request->has('level') && $request->level) {
+                $query->byLevel($request->level);
+            }
+
+            if ($request->has('minRating') && $request->minRating) {
+                $query->minRating($request->minRating);
+            }
+
+            // Pagination
+            $perPage = $request->get('limit', 10);
+            $schools = $query->paginate($perPage);
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'schools' => $schools->items(),
+                    'total' => $schools->total(),
+                    'current_page' => $schools->currentPage(),
+                    'last_page' => $schools->lastPage(),
+                ],
+                'message' => 'تم البحث بنجاح',
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء البحث',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Get regions list with school count
+     * GET /api/schools/regions
+     */
+    public function regions(): JsonResponse
+    {
+        try {
+            $regions = School::active()
+                            ->select('region')
+                            ->selectRaw('COUNT(*) as school_count')
+                            ->groupBy('region')
+                            ->get();
+
+            return response()->json([
+                'success' => true,
+                'data' => $regions,
+                'message' => 'تم جلب قائمة المناطق بنجاح',
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء جلب المناطق',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Get statistics
+     * GET /api/statistics/general
+     */
+    public function statistics(): JsonResponse
+    {
+        try {
+            $stats = [
+                'total_schools' => School::active()->count(),
+                'total_regions' => School::active()->distinct('region')->count('region'),
+                'total_directorates' => School::active()->distinct('directorate')->count('directorate'),
+                'total_students' => School::active()->sum('students_count'),
+                'total_teachers' => School::active()->sum('teachers_count'),
+                'average_rating' => round(School::active()->avg('rating'), 2),
+                'schools_by_type' => School::active()
+                    ->select('school_type')
+                    ->selectRaw('COUNT(*) as count')
+                    ->groupBy('school_type')
+                    ->get(),
+                'schools_by_region' => School::active()
+                    ->select('region')
+                    ->selectRaw('COUNT(*) as count')
+                    ->groupBy('region')
+                    ->get(),
+            ];
+
+            return response()->json([
+                'success' => true,
+                'data' => $stats,
+                'message' => 'تم جلب الإحصائيات بنجاح',
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء جلب الإحصائيات',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+ //update School Rating
+    public function updateSchoolRating($schoolId)
+{
+    $rating = DB::table('evaluation_criteria as ec')
+        ->join('evaluations as e', 'ec.evaluation_id', '=', 'e.evaluation_id')
+        ->where('e.school_id', $schoolId)
+        ->avg('ec.score');
+
+    School::where('school_id', $schoolId)->update(['rating' => round($rating, 2)]);
+}
+
 }
